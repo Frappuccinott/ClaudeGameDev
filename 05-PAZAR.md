@@ -156,15 +156,16 @@ Gelir çıkış günü tek seferde gelir. Pazar açıkken satılan kopya ve geli
 
 ## Denge denemesi
 
-Pazar açıkken, dikkatli oynayış 300, acemi 1500 oyun:
+Oyundaki gerçek kodla (`Assets/Scripts/Economy/`). Dikkatli oynayış 200, diğerleri 1500 oyun:
 
 | Oynayış | Kazanma | Süre (ortanca) |
 |---|---|---|
-| Dikkatli, takvime bakan | %100 | ~200 sn, 4 proje |
-| Dikkatli, takvime bakmayan | %100 | ~250 sn, 6 proje |
-| Dikkatli, hiç pazarlama yapmayan | %100 | ~215 sn |
-| Rastgele seçen ama kalan paraya bakan | ~%70 | ~900 sn |
-| Rastgele seçen, paraya bakmayan | ~%25 | ~880 sn, kalanı üretimde batıyor |
+| Dikkatli, ekibe ve takvime bakan | %100 | ~250 sn |
+| Aynısı, pazar kapalı | %100 | ~215 sn |
+| Rastgele seçen ama kırmızı uyarılara uyan | ~%73 | ~875 sn |
+| Rastgele seçen, uyarılara bakmayan | ~%28 | ~850 sn, çoğu üretimde batıyor |
 
-- Dikkatli oyuncu kazandığında kasada birinci. Yavaş kazanan genelde 2.-5. sırada.
+- **Kırmızı uyarılar şart:** `Kalan para` ve `CampaignIsRisky` gösterilmezse acemi oyuncu nedenini anlamadan batar.
+- Altı türün hepsiyle büyük oyun kazanılabiliyor.
+- Dikkatli oyuncu genelde kasada birinci bitirir.
 - Gerçek oyuncuyla denenmedi. Kolay gelirse ilk artırılacak sayı rakiplerin gücü.

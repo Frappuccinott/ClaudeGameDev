@@ -10,10 +10,10 @@
 ProjeSec -> Uretim <-> Toplanti
                |
                v
-            DemoDay -> Cikis -> ProjeSec
-                         |
-                         v
-                       Bitis  (kazanma; kaybetme maaş işlerken gelir)
+            DemoDay -> Cikis -> Sonuc -> ProjeSec
+                                  |
+                                  v
+                                Bitis  (kazanma; kaybetme maaş işlerken gelir)
 ```
 
 ## Dosyalar
@@ -28,6 +28,36 @@ ProjeSec -> Uretim <-> Toplanti
 | `OfficeView.cs` | Kişileri masa / toplantı / Demo Day noktasına taşır |
 | `GameUI.cs` | Bütün ekranlar |
 
+## Ekonomi kodu hazır (`Assets/Scripts/Economy/`)
+
+`GameConfig`, `GameDesign`, `ReleaseMarket` ve `GameState` yazıldı. Unity'ye bağlı değiller. **Emin'e kalan: `GameManager` ve ekranlar.** Formül yeniden yazılmaz, ekran sadece okur ve metot çağırır.
+
+```csharp
+using StartGate;
+public class GameManager : MonoBehaviour
+{
+    public GameState State { get; private set; } = new GameState();
+    void Update() => State.Tick(Time.deltaTime);   // sadece üretimde ilerler
+}
+```
+
+| `State.Phase` | Ekran ne okur | Düğme ne çağırır |
+|---|---|---|
+| `ProjeSec` | `Preview(design)`: `Days`, `ScoreMin/Max`, `MoneyLeft`, `Problem`. `design`: `Cost`, `Interest`, `RecommendedProgrammers`, `Matches(f)` (yeşil) | `Start(design)`, `HireProgrammer()`, `HireDesigner()`, `BuyCoffee()` |
+| `Uretim` | `Project.Progress`, `Project.CodeRatio`, `Project.Design.IdealCodeRatio`, `Project.Hype`, `Energy` | `Focus = ...`, `RunCampaign(i)`. Açık mı: `CanRunCampaign(i)`, kırmızı mı: `CampaignIsRisky(i)` |
+| `Toplanti` | | `ChooseMeeting(kart)` |
+| `DemoDay` | `Project.Design.Name` | `Present(tarz)` |
+| `Cikis` | `Project.Jury`, `Project.Score`, `PreviewRelease(secim)`: `Income`, `Wage`, `Available` | `Release(secim)` |
+| `Sonuc` | `LastRelease`: `Share`, `Refund`, `Copies`, `Income` | `Continue()` |
+| `Kazandi`, `Batti` | `PlayerRank`, `Companies()` | `State = new GameState()` |
+
+- Hep: `Money`, `WagePerDay`, `Date`, `Market.Upcoming()` (takvim), `Companies()` (tablo).
+- `PhaseChanged` olayıyla kamera ve kişiler taşınır, `News` olayı Postası satırıdır.
+- **Eşya marketi:** `BuildMode` kendi parası yerine `State.TrySpend(fiyat)`, vazgeçince `State.Refund(fiyat)` kullanır.
+- `Present` çağrılınca `Phase` hemen `Cikis` olur: jüri puanlarını o ekranda sırayla aç, sonra çıkış düğmelerini göster.
+- `F1` `CheatMoney()`, `F2` `CheatTeam()`, `F3` `SkipToEvent()`.
+- Süre yetişmezse: `GameConfig.RivalsEnabled = false`, `GameConfig.CampaignsEnabled = false`.
+
 ## Hazır scriptler (Unity 6000.4.6f1'de denendi)
 
 Modeller hazır, küp aşaması yok. `git pull` sonrası `Assets/Resources/Models/` yoksa modeller ve bu scriptler henüz gönderilmemiştir: onları bekleme, kod ve ekranlarla devam et.
@@ -35,8 +65,8 @@ Modeller hazır, küp aşaması yok. `git pull` sonrası `Assets/Resources/Model
 | Script (`Assets/Scripts/`) | Kullanım |
 |---|---|
 | `View/LayoutSpawner.cs` | Boş nesneye ekle. Giriş katını, bina kabuğunu ve sokağı kurar |
-| `View/OfficeCamera.cs` | Kameraya ekle. Tekerlek yakınlaştırır, sağ tuş kaydırır, Q/E döndürür. `ShowOffice()`, `ShowStage()` (amfi), `ShowCity()` (bina). Uzaklaşınca bina kapanır |
-| `View/OfficeSpots.cs` | Masa, toplantı, sahne, jüri ve seyirci yerleri |
+| `View/OfficeCamera.cs` | Kameraya ekle. Tekerlek yakınlaştırır, sağ tuş kaydırır, Q/E döndürür. `ShowOffice()`, `ShowFloor()` (bütün giriş katı), `ShowStage()` (amfi), `ShowCity()` (bina). Uzaklaşınca bina kapanır |
+| `View/OfficeSpots.cs` | Masa, toplantı, sahne, jüri ve seyirci yerleri; `Walk`: kapıdan amfiye yürüyüş yolu |
 | `Characters/EmployeeFactory.cs` | Rastgele isim ve görünüş |
 
 ```csharp
