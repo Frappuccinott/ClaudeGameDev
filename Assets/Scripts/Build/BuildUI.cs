@@ -1,22 +1,17 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
+using static UIFactory;
 
 /// <summary>Para yazısı, Market butonu, market menüsü ve inşaat modu çubuğu. Hepsi kodla kurulur.</summary>
 public class BuildUI : MonoBehaviour
 {
-    static readonly Color PanelColor = new Color(0.12f, 0.13f, 0.18f, 0.96f);
-    static readonly Color CardColor = new Color(0.22f, 0.24f, 0.32f);
-    static readonly Color AccentColor = new Color(0.95f, 0.7f, 0.15f);
     static readonly Color CancelColor = new Color(0.8f, 0.3f, 0.28f);
     static readonly Color BackdropColor = new Color(0f, 0f, 0f, 0.35f);
     static readonly Vector2 Center = new Vector2(0.5f, 0.5f);
 
     readonly List<(Button button, int price)> cards = new List<(Button, int)>();
-    Font font;
     Text moneyText;
     Text buildText;
     GameObject backdrop;
@@ -29,19 +24,7 @@ public class BuildUI : MonoBehaviour
 
     public void Create()
     {
-        font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-
-        if (FindAnyObjectByType<EventSystem>() == null)
-            new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
-
-        var canvasObject = new GameObject("BuildCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-        canvasObject.transform.SetParent(transform, false);
-        canvasObject.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-        var scaler = canvasObject.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1280f, 720f);
-        scaler.matchWidthOrHeight = 0.5f;
-        Transform root = canvasObject.transform;
+        Transform root = CreateCanvas("BuildCanvas", transform, 0);
 
         // Market açıkken arkayı karartır, dışarı tıklanınca marketi kapatır ve tıklamayı oyuna geçirmez.
         Button backdropButton = CreateButton("Backdrop", root, "", BackdropColor, Vector2.zero, Vector2.zero, Vector2.zero, CloseMarket);
@@ -136,50 +119,5 @@ public class BuildUI : MonoBehaviour
         CloseMarket();
         buildBar.SetActive(false);
         marketButton.SetActive(true);
-    }
-
-    static RectTransform CreateBox(string name, Transform parent, Color color, Vector2 anchor, Vector2 position, Vector2 size)
-    {
-        var box = new GameObject(name, typeof(Image));
-        box.GetComponent<Image>().color = color;
-        var rect = (RectTransform)box.transform;
-        rect.SetParent(parent, false);
-        rect.anchorMin = rect.anchorMax = rect.pivot = anchor;
-        rect.anchoredPosition = position;
-        rect.sizeDelta = size;
-        return rect;
-    }
-
-    Text CreateText(Transform parent, string content, int fontSize)
-    {
-        var text = new GameObject("Text", typeof(Text)).GetComponent<Text>();
-        text.font = font;
-        text.fontSize = fontSize;
-        text.alignment = TextAnchor.MiddleCenter;
-        text.color = Color.white;
-        text.text = content;
-        text.raycastTarget = false;
-        RectTransform rect = text.rectTransform;
-        rect.SetParent(parent, false);
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = rect.offsetMax = Vector2.zero;
-        return text;
-    }
-
-    Button CreateButton(string name, Transform parent, string label, Color color, Vector2 anchor, Vector2 position,
-        Vector2 size, Action onClick)
-    {
-        RectTransform rect = CreateBox(name, parent, color, anchor, position, size);
-        var button = rect.gameObject.AddComponent<Button>();
-        // Boşluk veya Enter son tıklanan butonu yeniden tetiklemesin.
-        button.navigation = new Navigation { mode = Navigation.Mode.None };
-        button.onClick.AddListener(() =>
-        {
-            EventSystem.current.SetSelectedGameObject(null);
-            onClick();
-        });
-        CreateText(rect, label, 20);
-        return button;
     }
 }

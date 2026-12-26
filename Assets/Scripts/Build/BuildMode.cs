@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
@@ -29,6 +30,7 @@ public class BuildMode : MonoBehaviour
     bool canPlace;
 
     public int Money { get; private set; } = FurnitureCatalog.StartingMoney;
+    public event Action<int> MoneyChanged;
     public bool IsBuilding => activeItem != null;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -150,10 +152,12 @@ public class BuildMode : MonoBehaviour
         ui.ShowNormalMode();
     }
 
-    void ChangeMoney(int amount)
+    /// <summary>Kasaya ekler, eksi değer düşer. Maaş ödemesi kasayı sıfırın altına indirebilir.</summary>
+    public void ChangeMoney(int amount)
     {
         Money += amount;
         ui.SetMoney(Money);
+        MoneyChanged?.Invoke(Money);
     }
 
     void MoveGhost(Vector2 screenPosition)

@@ -6,6 +6,7 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// Sol tuşta tıklama ile sürüklemeyi ayırır.
 /// Basılıyken imleç eşiği geçerse sürüklemedir, geçmeden bırakılırsa tıklamadır.
+/// Fare tekerleğini de buradan duyurur.
 /// </summary>
 public class PointerInput : MonoBehaviour
 {
@@ -17,6 +18,9 @@ public class PointerInput : MonoBehaviour
 
     /// <summary>Son kareden bu yana sürükleme miktarı (piksel).</summary>
     public event Action<Vector2> Dragged;
+
+    /// <summary>Tekerlek hareketi, bir diş 1 birim. İleri çevirince artıdır.</summary>
+    public event Action<float> Scrolled;
 
     enum State { Idle, Pressed, Dragging }
 
@@ -48,6 +52,9 @@ public class PointerInput : MonoBehaviour
             Dragged?.Invoke(position - lastPosition);
             lastPosition = position;
         }
+
+        float scroll = mouse.scroll.ReadValue().y;
+        if (scroll != 0f && !IsOverUI()) Scrolled?.Invoke(scroll);
 
         if (!mouse.leftButton.isPressed)
         {
