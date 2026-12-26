@@ -73,6 +73,22 @@ namespace StartGate
             return -1;
         }
 
+        /// <summary>Market kartındaki etki yazısı. Sayılar GameConfig'ten gelir.</summary>
+        public static string Effect(string nameOrModel)
+        {
+            var it = Find(nameOrModel);
+            if (it == null) return "";
+            int level = Level(it.Model);
+            if (level == 0 && it.IsUpgrade) return "temel";
+            switch (it.Group)
+            {
+                case "Bilgisayar": return $"hız +%{level * GameConfig.PcSpeedPerLevel * 100:0}";
+                case "Sandalye": return $"yorgunluk -%{level * GameConfig.ChairRestPerLevel * 100:0}";
+                case "Masa": return $"yorgunluk -%{level * GameConfig.DeskRestPerLevel * 100:0}";
+                default: return $"moral +{GameConfig.DecorMorale:0}";
+            }
+        }
+
         /// <summary>Market kartı için saydam zeminli resim.</summary>
         public static Sprite Icon(string nameOrModel)
         {
@@ -80,22 +96,20 @@ namespace StartGate
             return it == null ? null : Resources.Load<Sprite>("ShopIcons/" + it.Model);
         }
 
-        /// <summary>
-        /// Eşyanın küpünü gizler, yerine modeli koyar. Collider, NavMeshObstacle ve döndürme küpte aynen çalışır.
-        /// Modeli olmayan eşyada küp olduğu gibi kalır.
-        /// </summary>
-        public static GameObject Dress(GameObject box, string nameOrModel)
+        /// <summary>Eşyanın modelini parent'ın altına koyar. Modeli yoksa kendi renginde bir kutu gelir.</summary>
+        public static void Create(FurnitureItem item, Transform parent)
         {
-            var it = Find(nameOrModel);
+            var it = Find(item.Name);
             var prefab = it == null ? null : Resources.Load<GameObject>("Models/" + it.Model);
-            if (prefab == null) return null;
-            box.GetComponent<Renderer>().enabled = false;
-            var holder = new GameObject("Model").transform;
-            holder.SetParent(box.transform, false);
-            var s = box.transform.localScale;
-            holder.localPosition = new Vector3(0, -0.5f, 0);                         // küpün tabanı
-            holder.localScale = new Vector3(1 / s.x, 1 / s.y, 1 / s.z);              // küpün ölçüsünü geri al
-            return Object.Instantiate(prefab, holder);
+            if (prefab != null) { Object.Instantiate(prefab, parent); return; }
+            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.DestroyImmediate(box.GetComponent<Collider>());                    // collider'ı Furniture ekler
+            box.transform.SetParent(parent, false);
+            box.transform.localPosition = Vector3.up * (item.Height * 0.5f);
+            box.transform.localScale = item.Size;
+            var renderer = box.GetComponent<Renderer>();
+            renderer.material = Resources.Load<Material>("Build/Furniture");
+            renderer.material.color = item.Color;
         }
     }
 }

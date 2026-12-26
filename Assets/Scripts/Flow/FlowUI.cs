@@ -3,7 +3,7 @@ using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>Orta üstteki akış butonları, sağ üstteki tarih ve sağdaki dört ilerleme çubuğu. Hepsi kodla kurulur.</summary>
+/// <summary>Orta üstteki akış butonları, sağ üstteki tarih ile müzik düğmesi ve sağdaki dört ilerleme çubuğu. Hepsi kodla kurulur.</summary>
 public class FlowUI : MonoBehaviour
 {
     // Sıralar FlowSpeed ve WorkArea ile aynı olmalı.
@@ -38,7 +38,23 @@ public class FlowUI : MonoBehaviour
         RectTransform dateBox = UIFactory.CreateBox("Date", root, UIFactory.PanelColor, Vector2.one,
             new Vector2(-20f, -20f), new Vector2(240f, 48f));
         dateText = UIFactory.CreateText(dateBox, "", 20);
+        CreateMusicButton(root);
     }
+
+    void CreateMusicButton(Transform root)
+    {
+        Text label = null;
+        Button button = UIFactory.CreateButton("Music", root, "", UIFactory.CardColor, Vector2.one,
+            new Vector2(-20f, -76f), new Vector2(240f, 36f), () =>
+            {
+                MusicPlayer.Muted = !MusicPlayer.Muted;
+                label.text = MusicLabel();
+            });
+        label = button.GetComponentInChildren<Text>();
+        label.text = MusicLabel();
+    }
+
+    static string MusicLabel() => MusicPlayer.Muted ? "Müzik: Kapalı" : "Müzik: Açık";
 
     void CreateSpeedButtons(Transform root)
     {

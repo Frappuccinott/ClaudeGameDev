@@ -10,10 +10,16 @@ namespace StartGate
     {
         static Pose At(float x, float y, float z, float rotY) => new Pose(new Vector3(x, y, z), Quaternion.Euler(0, rotY, 0));
 
-        /// <summary>Masalar, oturarak. 0 = kurucu.</summary>
+        /// <summary>Hazır masalar, oturarak. 0 = kurucu. Market olan sahnede yalnızca kurucununki kullanılır, ötekileri oyuncu koyar (Workplaces).</summary>
         public static readonly Pose[] Desks =
         {
             At(-3, 0, -2.3f, 0), At(-1.4f, 0, -2.3f, 0), At(0.2f, 0, -2.3f, 0), At(-3, 0, 0.7f, 0), At(-1.4f, 0, 0.7f, 0), At(0.2f, 0, 0.7f, 0),
+        };
+
+        /// <summary>Masası olmayanın ayakta beklediği yer.</summary>
+        public static readonly Pose[] Waiting =
+        {
+            At(1.2f, 0, -2.2f, 90), At(2.9f, 0, -2.1f, 180), At(2.2f, 0, -2, 180), At(1.7f, 0, -3.3f, 0), At(2.4f, 0, -3.4f, 0), At(3.1f, 0, -3.5f, 0),
         };
 
         /// <summary>Toplantı masası, oturarak.</summary>

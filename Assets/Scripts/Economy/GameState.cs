@@ -103,6 +103,38 @@ namespace StartGate
         public bool HireDesigner() => HireAverage(Role.Tasarimci);
         public bool BuyCoffee() { if (HasCoffee || !TrySpend(GameConfig.CoffeeCost)) return false; return HasCoffee = true; }
 
+        // ---- Market eşyalarının etkisi (02-MODEL.md, Market) ----
+
+        readonly int[] pcs = new int[GameConfig.MaxTeam], chairs = new int[GameConfig.MaxTeam], desks = new int[GameConfig.MaxTeam];
+        readonly HashSet<string> decor = new HashSet<string>();
+
+        /// <summary>Masaya yeni eşya takıldı. group ve level ShopModels'teki gibidir, 0 başlangıç takımı.</summary>
+        public void SetGear(int desk, string group, int level)
+        {
+            var levels = group == "Bilgisayar" ? pcs : group == "Sandalye" ? chairs : group == "Masa" ? desks : null;
+            if (levels == null || desk < 0 || desk >= levels.Length) return;
+            levels[desk] = level;
+            foreach (var e in Team) if (e.Desk == desk) e.GearSpeed = GearSpeed(desk);
+        }
+
+        /// <summary>Izgaraya dekor kondu. Aynı eşyanın ikincisi moral vermez.</summary>
+        public void AddDecor(string name) => decor.Add(name);
+
+        float GearSpeed(int desk) => 1 + GameConfig.PcSpeedPerLevel * pcs[desk];
+        float FounderWork => GameConfig.WorkPerSecond * GearSpeed(0);
+
+        /// <summary>Sandalye ve masaların enerji tüketimini azaltma oranı, dolu masaların ortalaması.</summary>
+        float Comfort
+        {
+            get
+            {
+                float sum = Rest(0);
+                foreach (var e in Team) sum += Rest(e.Desk);
+                return sum / TeamSize;
+            }
+        }
+        float Rest(int desk) => GameConfig.ChairRestPerLevel * chairs[desk] + GameConfig.DeskRestPerLevel * desks[desk];
+
         // ---- İşe alma (06-EKIP.md) ----
 
         // Her mesleğin listesi ayrı durur. İşe alımdan ve her oyundan sonra ikisi de ücretsiz yenilenir
@@ -175,6 +207,7 @@ namespace StartGate
         {
             e.Desk = 1;
             while (Team.Exists(t => t.Desk == e.Desk)) e.Desk++;    // ilk boş masa
+            e.GearSpeed = GearSpeed(e.Desk);                        // ayrılanın eşyası masada kalır
             Team.Add(e);
             Joined?.Invoke(e);
         }
@@ -196,6 +229,7 @@ namespace StartGate
             {
                 e.Games++;
                 e.GamesSinceRaise++;
+                e.AddMorale(GameConfig.DecorMorale * Math.Min(decor.Count, GameConfig.MaxDecorBonus));
                 if (lastScore >= TeamConfig.GoodGameFrom) e.AddMorale(TeamConfig.GoodGame);
                 else if (lastScore < TeamConfig.BadGameBelow) e.AddMorale(TeamConfig.BadGame);
 
@@ -229,7 +263,7 @@ namespace StartGate
         public DesignPreview Preview(GameDesign d)
         {
             d.Output(Team, out float code, out float art);
-            code += GameConfig.WorkPerSecond / 2; art += GameConfig.WorkPerSecond / 2; // kurucu Karma
+            code += FounderWork / 2; art += FounderWork / 2; // kurucu Karma
             float days = DaysFor(d.RequiredPoints, code + art);
             float score = d.BaseScore(code / (code + art), LastGenre);
             var p = new DesignPreview
@@ -289,7 +323,7 @@ namespace StartGate
         {
             var p = Project;
             p.Design.Output(Team, out float code, out float art);
-            float half = GameConfig.WorkPerSecond / 2;
+            float half = FounderWork / 2;
             code += Focus == Focus.Kod ? 2 * half : Focus == Focus.Karma ? half : 0;
             art += Focus == Focus.Tasarim ? 2 * half : Focus == Focus.Karma ? half : 0;
 
@@ -314,7 +348,7 @@ namespace StartGate
             }
         }
 
-        float Drain => HasCoffee ? GameConfig.EnergyDrainCoffee : GameConfig.EnergyDrain;
+        float Drain => (HasCoffee ? GameConfig.EnergyDrainCoffee : GameConfig.EnergyDrain) * (1 - Comfort);
         static float EnergyFactor(float energy) => 0.5f + 0.5f * energy / GameConfig.MaxEnergy;
 
         public void ChooseMeeting(MeetingCard card)
@@ -336,7 +370,7 @@ namespace StartGate
             {
                 if (Phase != Phase.Uretim && Phase != Phase.Toplanti) return Money;
                 Project.Design.Output(Team, out float code, out float art);
-                return Money - WagePerDay * DaysFor(Project.Required - Project.Code - Project.Art, code + art + GameConfig.WorkPerSecond);
+                return Money - WagePerDay * DaysFor(Project.Required - Project.Code - Project.Art, code + art + FounderWork);
             }
         }
 

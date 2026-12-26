@@ -53,7 +53,8 @@ namespace StartGate
 
         void LateUpdate()
         {
-            if (!dirty) return;
+            if (!BuildMode.Placing && Workplaces.Refresh(game.State)) dirty = true;       // eşya kondu, taşındı ya da ekip değişti
+            if (!dirty || game.Arriving) return;      // açılışta kurucuyu Arrival getirir
             dirty = false;
 
             var phase = game.State.Phase;
@@ -91,25 +92,35 @@ namespace StartGate
             }
 
             bool meeting = phase == Phase.Toplanti;
-            var spots = meeting ? OfficeSpots.Meeting : OfficeSpots.Desks;
             var task = meeting ? PersonBrain.Task.Meeting : phase == Phase.Uretim ? PersonBrain.Task.Work : PersonBrain.Task.Wait;
-            Send(FounderId, game.Looks.Founder, spots[0], task, false, 0);
+            Send(FounderId, game.Looks.Founder, 0, meeting, task, false, 0);
             for (int i = 0; i < team.Count; i++)
-                Send(team[i].Id, game.Looks.Of(team[i]), spots[team[i].Desk], task, true, 0.25f * (i + 1));
+                Send(team[i].Id, game.Looks.Of(team[i]), team[i].Desk, meeting, task, true, 0.25f * (i + 1));
             onStage = false;
         }
 
-        void Send(int id, EmployeeLook look, Pose spot, PersonBrain.Task task, bool fromStreet, float wait)
+        /// <summary>Açılış: kurucu start noktasında belirir, route ile ofise girer ve masasına oturur.</summary>
+        public PersonBrain BringFounder(Vector3 start, IEnumerable<Vector3> route)
         {
+            var founder = Of(FounderId, game.Looks.Founder, out _);
+            founder.Enter(start, route, OfficeSpots.Desks[0], PersonBrain.Task.Work, 0);
+            return founder;
+        }
+
+        void Send(int id, EmployeeLook look, int desk, bool meeting, PersonBrain.Task task, bool fromStreet, float wait)
+        {
+            var spot = OfficeSpots.Meeting[desk];
+            bool sits = meeting || Workplaces.TryGetSeat(desk, out spot);
+            if (!sits) { spot = OfficeSpots.Waiting[desk]; task = PersonBrain.Task.Wait; }   // masası yok, ayakta bekler
             var p = Of(id, look, out bool isNew);
             if (isNew && fromStreet)
             {
                 nextEntry = Mathf.Max(nextEntry, Time.time);
-                p.Enter(spot, task, nextEntry - Time.time);
-                nextEntry += 1.2f;
+                p.Enter(spot, task, nextEntry - Time.time, sits);
+                nextEntry += 2.2f;                       // döner kapıdan teker teker geçsinler
             }
-            else if (isNew || onStage) p.Place(spot, task);
-            else p.Go(spot, task, wait);
+            else if (isNew || onStage) p.Place(spot, task, sits);
+            else p.Go(spot, task, wait, sits);
         }
 
         PersonBrain Of(int id, EmployeeLook look, out bool isNew)

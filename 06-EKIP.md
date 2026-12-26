@@ -290,7 +290,7 @@ Yürüme serbest gezinti değil: herkesin bir **yeri** ve bir **işi** var, aşa
 | Dosya | İş |
 |---|---|
 | `Characters/PersonRig.cs` | Animasyonları yumuşak geçişle oynatır |
-| `Characters/PersonBrain.cs` | Kişinin kararı ve yürümesi. `OfficePaths`: ofisin yürüyüş noktaları |
+| `Characters/PersonBrain.cs` | Kişinin kararı ve yürümesi. `OfficePaths`: eşyaların etrafından dolaşan yol |
 | `Game/OfficeView.cs` | Aşamaya göre herkesi yerine gönderir |
 | `BlenderSource/build_rigged_people.py` | `Rig_*.fbx` ve `Anim_*.fbx` dosyalarını üretir |
 

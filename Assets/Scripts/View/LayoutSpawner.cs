@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.Rendering;
 
 namespace StartGate
 {
@@ -22,11 +24,72 @@ namespace StartGate
 
         void Awake() => Build();
 
-        /// <summary>Binanın dış kabuğu. OfficeCamera uzaklığa göre açıp kapatır.</summary>
-        public void SetShellVisible(bool on)
+        /// <summary>Binanın dış kabuğu: 0 kapalı, 1 tamamen açık. Arada çatıdan zemine doğru eriyerek kalkar.</summary>
+        public void OpenShell(float open)
         {
-            if (shell != null && shell.activeSelf != on) shell.SetActive(on);
+            if (shell == null || open == shellOpen) return;
+            shellOpen = open;
+            shell.SetActive(open < 1);
+            float cut = open <= 0 ? 1000 : Mathf.Lerp(ShellTop, ShellBottom, open);
+            foreach (var m in shellMaterials) m.SetFloat(CutId, cut);
         }
+
+        /// <summary>Kameranın dışında kaldığı duvarları indirir, ötekileri kaldırır.</summary>
+        public void LowerWalls(Vector3 camera, bool instant) => walls?.Look(camera, Time.unscaledDeltaTime, instant);
+
+        /// <summary>Kamera ile baktığı yer arasına giren komşu binaları yavaşça gizler, gölgeleri kalır.</summary>
+        public void ClearView(Vector3 focus, Vector3 camera, bool instant)
+        {
+            var ray = new Ray(focus, camera - focus);
+            float length = Vector3.Distance(focus, camera);
+            foreach (var n in neighbours)
+            {
+                var b = n.Renderer.bounds;
+                b.Expand(NeighbourMargin * 2);
+                float fade = b.IntersectRay(ray, out float hit) && hit < length ? 0 : 1;
+                if (!instant) fade = Mathf.MoveTowards(n.Fade, fade, Time.unscaledDeltaTime / NeighbourFadeTime);
+                if (fade == n.Fade) continue;
+                n.Fade = fade;
+                n.Renderer.shadowCastingMode = fade <= 0 ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+                foreach (var m in n.Materials) m.SetFloat(FadeId, fade);
+            }
+        }
+
+        class Neighbour
+        {
+            public Renderer Renderer;
+            public Material[] Materials;
+            public float Fade = 1;
+        }
+
+        static readonly int CutId = Shader.PropertyToID("_Cut"), FadeId = Shader.PropertyToID("_Fade");
+        const float ShellTop = 17.5f, ShellBottom = -0.3f;      // en üstteki klima 14.7 m, üstüne Dissolve.shader'daki yumuşak bant
+        const float NeighbourFadeTime = 0.35f;
+        readonly List<Material> shellMaterials = new List<Material>();
+        float shellOpen = -1;
+        InteriorWalls walls;
+
+        /// <summary>Nesnenin malzemelerini eriyebilen kopyalarıyla değiştirir.</summary>
+        static Material[] MakeDissolvable(Renderer r)
+        {
+            var shader = Resources.Load<Shader>("Shaders/Dissolve");
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                var copy = new Material(shader);
+                copy.CopyPropertiesFromMaterial(mats[i]);
+                copy.renderQueue = mats[i].renderQueue;
+                copy.SetFloat(CutId, 1000);                                          // Lit'te olmadıkları için kopyalama bunları sıfırlar
+                copy.SetFloat(FadeId, 1);
+                mats[i] = copy;
+            }
+            r.sharedMaterials = mats;
+            return mats;
+        }
+
+        static readonly string[] NeighbourNames = { "TowerRound", "TowerWhite", "BlockGrey" };
+        const float NeighbourMargin = 3;                // ekranın kenarından giren kule de sayılsın
+        readonly List<Neighbour> neighbours = new List<Neighbour>();
 
         /// <summary>Oyun başında kurucunun elindekiler: en ucuz masa, sandalye ve bilgisayar.</summary>
         static readonly string[] StarterSet = { "OldDesk", "CheapChair", "OldPC" };
@@ -49,6 +112,14 @@ namespace StartGate
             PaintCars();
             shell = City.Find("BuildingShell").gameObject;
             coffee = Office.Find("CoffeeMachine").gameObject;
+            if (!Application.isPlaying) return;
+            Office.Find("RevolvingDoor").gameObject.AddComponent<RevolvingDoor>();
+            walls = new InteriorWalls(Office);
+            foreach (var r in shell.GetComponentsInChildren<Renderer>(true)) shellMaterials.AddRange(MakeDissolvable(r));
+            foreach (Transform t in City)
+                if (Array.IndexOf(NeighbourNames, t.name) >= 0)
+                    foreach (var r in t.GetComponentsInChildren<Renderer>())
+                        neighbours.Add(new Neighbour { Renderer = r, Materials = MakeDissolvable(r) });
         }
 
 #if UNITY_EDITOR
@@ -76,22 +147,39 @@ namespace StartGate
         /// <summary>Oyunun başı: tek masa, başlangıç takımıyla.</summary>
         public void ResetDesks()
         {
+            RemoveDesks();
+            AddDesk(0);
+        }
+
+        void RemoveDesks()
+        {
             for (int i = Office.childCount - 1; i >= 0; i--)
                 if (Office.GetChild(i).name.StartsWith(SlotPrefix)) Remove(Office.GetChild(i));
             Array.Clear(deskOpen, 0, deskOpen.Length);
-            AddDesk(0);
+        }
+
+        bool handedOver;
+
+        /// <summary>Market olan sahnede masaları BuildMode ve oyuncu koyar, buradan otomatik masa gelmez.</summary>
+        public void HandOverDesks()
+        {
+            handedOver = true;
+            RemoveDesks();
         }
 
         GameState shown;
 
-        // Ekibe katılan herkese masa açılır, yeni oyunda ofis başa döner
+        // Market olmayan sahnede ekibe katılan herkese masa açılır, yeni oyunda ofis başa döner
         void LateUpdate()
         {
             var state = GameManager.Instance != null ? GameManager.Instance.State : null;
             if (state == null) return;
-            if (shown != null && shown != state) ResetDesks();
-            shown = state;
-            foreach (var e in state.Team) AddDesk(e.Desk);
+            if (!handedOver)
+            {
+                if (shown != null && shown != state) ResetDesks();
+                shown = state;
+                foreach (var e in state.Team) AddDesk(e.Desk);
+            }
             if (coffee.activeSelf != state.HasCoffee) coffee.SetActive(state.HasCoffee);   // satın alınınca görünür
         }
 
@@ -104,44 +192,8 @@ namespace StartGate
             return true;
         }
 
-        /// <summary>Bir masadaki eşyayı değiştirir. Örnek: SetDesk(0, "HoloPC"). Masa ya da eşya yoksa false.</summary>
-        public bool SetDesk(int desk, string model)
-        {
-            var item = ShopModels.Find(model);
-            if (item == null || !item.IsUpgrade || desk < 0 || desk >= deskOpen.Length || !deskOpen[desk]) return false;
-            var old = OnDesk(desk, item.Group);
-            if (old != null) Remove(old);
-            Place(desk, item);
-            return true;
-        }
-
-        /// <summary>Markette bu yükseltmenin takılacağı ilk masa (daha düşük seviyeli olan). Yoksa -1.</summary>
-        public int DeskToUpgrade(string model)
-        {
-            var item = ShopModels.Find(model);
-            if (item == null || !item.IsUpgrade) return -1;
-            int best = -1, lowest = ShopModels.Level(item.Model);
-            for (int i = 0; i < deskOpen.Length; i++)
-            {
-                var old = deskOpen[i] ? OnDesk(i, item.Group) : null;
-                if (old == null || ShopModels.Level(old.name) >= lowest) continue;
-                lowest = ShopModels.Level(old.name);
-                best = i;
-            }
-            return best;
-        }
-
-        /// <summary>Marketten alınan yükseltmeyi en geride kalan masaya takar.</summary>
-        public bool Upgrade(string model) => SetDesk(DeskToUpgrade(model), model);
-
         const string SlotPrefix = "Masa ";
         static string SlotName(int desk, string group) => SlotPrefix + desk + " " + group;
-
-        Transform OnDesk(int desk, string group)
-        {
-            var slot = Office.Find(SlotName(desk, group));
-            return slot == null || slot.childCount == 0 ? null : slot.GetChild(0);
-        }
 
         void Place(int desk, ShopItem item)
         {

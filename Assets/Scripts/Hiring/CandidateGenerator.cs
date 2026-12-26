@@ -37,6 +37,17 @@ public static class CandidateGenerator
         ("Hayalperest", "Uçuk fikirleri vardır, bazıları gerçekten tutar.")
     };
 
+    public static int RollAge() => Random.Range(20, 46);
+
+    /// <summary>Kullanılmamış bir kişilik seçer. Hepsi kullanıldıysa tekrar edebilir.</summary>
+    public static (string name, string description) PickTrait(ICollection<string> usedTraits)
+    {
+        var traits = Shuffled(Traits);
+        foreach (var trait in traits)
+            if (!usedTraits.Contains(trait.name)) return trait;
+        return traits[0];
+    }
+
     public static Candidate[] Create(WorkArea area, int count, ICollection<string> usedNames)
     {
         string[] firstNames = Shuffled(FirstNames);
@@ -51,7 +62,7 @@ public static class CandidateGenerator
             {
                 Area = area,
                 Name = CreateName(firstNames[i], usedNames),
-                Age = Random.Range(20, 46),
+                Age = RollAge(),
                 Trait = traits[i].name,
                 TraitDescription = traits[i].description,
                 Speed = speed,

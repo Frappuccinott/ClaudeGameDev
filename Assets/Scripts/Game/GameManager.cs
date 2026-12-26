@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -22,8 +21,19 @@ namespace StartGate
         public bool Paused;
         public int Speed = 1;
 
+        /// <summary>Açılış oynuyor: kurucu daha masasına oturmadı, oyun ekranları gizli.</summary>
+        public bool Arriving { get; set; }
+
+        /// <summary>Giriş ekranı açık. Arriving de açıktır, bu yüzden zaman durur ve oyun ekranları gizlidir.</summary>
+        public bool InMenu { get; private set; }
+
+        /// <summary>Tasarım Belgesi ekranda: kamera ofisi sağa kaydırır.</summary>
+        public bool DocumentOpen { get; set; }
+
         /// <summary>Yeni oyun başladı: State değişti, olaylara yeniden abone olunmalı.</summary>
         public event Action Restarted;
+
+        Arrival arrival;
 
         void Awake()
         {
@@ -36,18 +46,26 @@ namespace StartGate
                 if (View == null) View = cam.gameObject.AddComponent<OfficeCamera>();
             }
             NewGame();
-            gameObject.AddComponent<OfficeView>().Init(this);
+            var office = gameObject.AddComponent<OfficeView>();
+            office.Init(this);
             gameObject.AddComponent<GameUI>().Init(this);
+            arrival = gameObject.AddComponent<Arrival>();
+            arrival.Init(this, office);
         }
 
-        // Oyun şehirde açılır, kamera ofise iner
-        IEnumerator Start()
+        // Kamera yoksa giriş ekranı da açılış da olmaz, oyun hemen başlar
+        void Start()
         {
-            if (View == null) yield break;
-            View.ShowCity(true);
-            yield return null;                      // yükleme takılması kaydırmayı yutmasın
-            yield return new WaitForSeconds(0.8f);
-            View.ShowOffice();
+            if (View == null) return;
+            InMenu = true;
+            gameObject.AddComponent<MainMenu>().Open(this);
+        }
+
+        /// <summary>Giriş ekranındaki Oyuna gir: oyun şehirde açılır, kurucu otobüsle gelir. Yeni oyunda Restarted aynısını yapar.</summary>
+        public void LeaveMenu()
+        {
+            InMenu = false;
+            arrival.Begin();
         }
 
         public void NewGame()
@@ -56,6 +74,7 @@ namespace StartGate
             Looks = new TeamLooks(State);
             Design = new GameDesign();
             Paused = false;
+            Arriving = View != null;
             Restarted?.Invoke();
         }
 
@@ -75,9 +94,9 @@ namespace StartGate
             {
                 if (keys.f1Key.wasPressedThisFrame) State.CheatMoney();
                 if (keys.f2Key.wasPressedThisFrame) State.CheatTeam();
-                if (keys.f3Key.wasPressedThisFrame && !Paused) State.SkipToEvent();
+                if (keys.f3Key.wasPressedThisFrame && !Paused && !Arriving && !BuildMode.Placing) State.SkipToEvent();
             }
-            if (!Paused) State.Tick(Time.deltaTime * Speed);
+            if (!Paused && !Arriving && !BuildMode.Placing) State.Tick(Time.deltaTime * Speed);
         }
     }
 }

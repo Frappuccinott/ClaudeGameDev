@@ -66,12 +66,16 @@ public class GameManager : MonoBehaviour
 |---|---|
 | `GameManager.cs` | Zaman, yeni oyun, `F1`/`F2`/`F3`. Boş nesneye eklenir, bina ve kamerayı kendisi kurar |
 | `OfficeView.cs` | Kişileri masaya, toplantıya, Demo Day'e yerleştirir, kamerayı çevirir |
+| `MainMenu.cs` | Giriş ekranı: logo, Oyuna gir, Ayarlar (müzik, ses düzeyi, tam ekran), Oyundan çık. Arkada `OfficeCamera.Orbit()` ile kamera binanın çevresinde döner. Açıkken `GameManager.InMenu` doğrudur, `LeaveMenu()` açılışı başlatır |
+| `Arrival.cs` | Açılış: otobüs (`View/Bus.cs`) durağa gelir, kurucu iner, binaya girip masasına oturur, sonra oyun ekranları gelir. Oynarken `GameManager.Arriving` açıktır ve ekranlar gizlidir. Boşluk, Enter, Esc ya da Atla geçer |
 | `GameUI.cs` | Bütün ekranlar, kodla kurulur. Sürüklenebilir pencereler; renkler dosyanın başında tek yerde |
 | `Portraits.cs` | Çalışanın 3B modelinden yüz fotoğrafı: `Portraits.Of(look)` |
 
 Build Settings'te ilk sahne `StartGate.unity`.
 
 `GameManager` olan sahnede `HiringOffice` ve `GameFlow` kendini kurmaz: takvim, maaş ve işe alma `GameManager`'dadır. Diğer sahnelerde eskisi gibi çalışır.
+
+Emin'in işlerinden buraya bağlananlar: adayların yaşı ve kişiliği (`CandidateGenerator` verir, `TeamLooks` kişiye yazar, dengeyi değiştirmez), müzik (`MusicPlayer`, düğmesi `GameUI`'de sağ üstte) ve market eşyalarının etkisi (`02-MODEL.md`, Market).
 
 ## Ekip kodu hazır (`Economy/Employee.cs`, `Team/TeamLooks.cs`)
 
@@ -104,8 +108,11 @@ Modeller hazır, küp aşaması yok. `git pull` sonrası `Assets/Resources/Model
 | Script (`Assets/Scripts/`) | Kullanım |
 |---|---|
 | `View/LayoutSpawner.cs` | Boş nesneye ekle. Giriş katını, bina kabuğunu ve sokağı kurar |
-| `View/OfficeCamera.cs` | Kameraya ekle. Tekerlek yakınlaştırır, sağ tuş kaydırır, Q/E döndürür. `ShowOffice()`, `ShowFloor()` (bütün giriş katı), `ShowStage()` (amfi), `ShowCity()` (bina). Uzaklaşınca bina kapanır |
+| `View/OfficeCamera.cs` | Kameraya ekle. Sol tuşla sürükleme döndürür ve eğer (tam tur), sağ ya da orta tuşla sürükleme bütün sokakta kaydırır, tekerlek yakınlaştırır, Q/E döndürür. `ShowOffice()`, `ShowFloor()` (bütün giriş katı), `ShowStage()` (amfi), `ShowCity()` (bina). Yakınlaştıkça kabuk çatıdan aşağı eriyerek açılır, uzaklaşınca ya da sokağa bakınca kapanır. Kamera dışarıdayken kapıdan biri girerse `FollowInside()` ile onu izleyip içeri girer |
+| `View/InteriorWalls.cs` | Giriş katının duvarları. Kameranın önünde kalan duvar yere iner, ötekiler yükselir. Duvarları `Room` ve `GroundFloor` modellerinden ayırır (ikisinde Read/Write açık olmalı), ön ve sağ duvarı kendisi kurar |
+| `Resources/Shaders/Dissolve.shader` | Kabuğun ve komşu binaların noktalı geçişle kaybolması |
 | `View/OfficeSpots.cs` | Masa, toplantı, sahne, jüri ve seyirci yerleri; `Walk`: kapıdan amfiye yürüyüş yolu |
+| `View/RevolvingDoor.cs` | Döner kapı. `LayoutSpawner` ekler; yürüyen kişi iki kanadın arasından geçer, kapı onunla döner |
 | `Characters/EmployeeFactory.cs` | Rastgele isim ve görünüş |
 
 ```csharp
@@ -118,15 +125,15 @@ var go   = EmployeeFactory.Spawn(look, masaYeri, BodyPose.Sit); // masaYeri: Tra
 - Demo Day'de kurucu için `BodyPose.Stand`.
 - Kahve makinesi alınana kadar `Office` altındaki `CoffeeMachine` nesnesini kapat.
 - Konumlar `OfficeSpots` içinde.
-- **`Office` sahnesiyle birleştirme:** sahnedeki oda 10 x 7, model oda 8 x 8. Eski duvar ve zeminin görüntüsünü kapat, zemin collider'ı kalsın (modellerde collider yok). `OfficeGrid` 16 x 16 hücre olur, NavMesh yeniden bake edilir. Kamera için `CameraOrbit` ya da `OfficeCamera`, ikisinden biri: model odanın arka ve sol duvarı sabit, tam tur dönünce görüşü kapatır.
+- **`Office` sahnesiyle birleştirme:** sahnedeki oda 10 x 7, model oda 8 x 8. Eski duvar ve zeminin görüntüsünü kapat, zemin collider'ı kalsın (modellerde collider yok). `OfficeGrid` 16 x 16 hücre olur, NavMesh yeniden bake edilir. Kamera için `CameraOrbit` ya da `OfficeCamera`, ikisinden biri.
 
 ## Ekranlar
 
 | Durum | Ekranda ne var |
 |---|---|
 | Hep | Takvim şeridi, Şirketler düğmesi, para, saniyelik maaş, ekip sayısı, enerji çubuğu |
-| ProjeSec | Tasarım Belgesi: solda ad, tür, boyut, fiyat; ortada Ayrıntılar; sağda özellik kutuları; altta Geliştir. Programcı al, Tasarımcı al, Kahve makinesi al |
-| Uretim | 3 kampanya düğmesi, hype, ilerleme, kod/tasarım çubuğu + ideal nokta, kurucu odağı, işe alma |
+| ProjeSec | Tasarım Belgesi, kapalı başlar, alttaki Proje grubunda Belge tuşu açar ve kapatır: solda ad, tür, boyut, fiyat; ortada Ayrıntılar; sağda özellik kutuları; altta Geliştir. Programcı al, Tasarımcı al, Kahve makinesi al |
+| Uretim | Süreç penceresi, açık başlar, başlıktaki eksi alta alır, alttaki Süreç tuşu geri açar: 3 kampanya düğmesi, hype, ilerleme, kod/tasarım çubuğu + ideal nokta, kurucu odağı, işe alma |
 | Toplanti | 3 kart |
 | DemoDay | Oyunun adı, Güvenli / Cesur, sonra 3 jüri puanı, asıl puan, satılan kopya, gelir, Devam |
 | Cikis | Hemen / Söz verilen gün / Ertele, sonra pay, iade, gelir. Pazar yoksa atlanır |

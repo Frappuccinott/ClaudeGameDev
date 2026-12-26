@@ -11,7 +11,7 @@ namespace StartGate
     {
         public enum Task { Work, Wait, Meeting, Stage, Leave }
 
-        const float Pace = 1.9f, TurnSpeed = 540, StepRate = 1.35f;
+        const float Pace = 1.9f, DoorPace = 1.2f, TurnSpeed = 540, StepRate = 1.35f;
         static PersonBrain onBreak;                       // aynı anda tek kişi mola verir
 
         readonly Queue<Vector3> path = new Queue<Vector3>();
@@ -19,8 +19,8 @@ namespace StartGate
         Pose seat;
         bool sits = true;
         Task task;
-        float delay, timer, breakLeft;
-        bool walking, away;
+        float delay, timer, breakLeft, pace = Pace;
+        bool walking, away, entering;
 
         public bool Arrived => !walking && delay <= 0;
 
@@ -30,32 +30,35 @@ namespace StartGate
         public void Place(Pose spot, Task t, bool sitting = true)
         {
             EndBreak();
-            path.Clear(); walking = false; delay = 0;
+            path.Clear(); walking = false; delay = 0; entering = false;
             seat = spot; task = t; sits = sitting;
             transform.SetPositionAndRotation(spot.position, spot.rotation);
             Act(0);
         }
 
         /// <summary>Dışarıdan gelir: kapı, turnike, koridor, ofis kapısı, sonra yeri.</summary>
-        public void Enter(Pose spot, Task t, float wait)
+        public void Enter(Pose spot, Task t, float wait, bool sitting = true) => Enter(OfficePaths.Street, OfficePaths.FromStreet, spot, t, wait, sitting);
+
+        /// <summary>Verilen yerden başlar, route ile ofis kapısına kadar yürür, sonra yerine geçer.</summary>
+        public void Enter(Vector3 start, IEnumerable<Vector3> route, Pose spot, Task t, float wait, bool sitting = true)
         {
-            transform.position = OfficePaths.Street;
-            seat = spot; task = t; sits = true; delay = wait;
+            transform.position = start;
+            seat = spot; task = t; sits = sitting; delay = wait;
             path.Clear();
-            foreach (var p in OfficePaths.FromStreet) path.Enqueue(p);
+            foreach (var p in route) path.Enqueue(p);
             AddPath(OfficeSpots.OfficeDoor, spot.position);
-            walking = true;
+            walking = true; entering = true;
             rig.Play(Move.Idle);
         }
 
         /// <summary>Bulunduğu yerden yeni yerine yürür.</summary>
-        public void Go(Pose spot, Task t, float wait = 0)
+        public void Go(Pose spot, Task t, float wait = 0, bool sitting = true)
         {
             bool same = seat.position == spot.position && !away;
             EndBreak();
-            seat = spot; task = t; sits = true;
+            seat = spot; task = t; sits = sitting;
             if (same) { if (!walking) Act(0.4f); return; }     // yeri değişmedi, sadece işi değişti
-            delay = wait;
+            if (!entering) delay = wait;                       // sokakta sırasını bekleyen sırasını kaybetmesin
             bool outside = transform.position.x > 4.2f || transform.position.z < -4;
             if (outside) { AddToQueueEnd(spot.position); }
             else { path.Clear(); AddPath(transform.position, spot.position); }
@@ -66,10 +69,10 @@ namespace StartGate
         public void Leave()
         {
             EndBreak();
-            task = Task.Leave;
+            task = Task.Leave; entering = false;
             path.Clear();
             AddPath(transform.position, OfficeSpots.OfficeDoor);
-            for (int i = OfficePaths.FromStreet.Length - 1; i >= 0; i--) path.Enqueue(OfficePaths.FromStreet[i]);
+            foreach (var p in OfficePaths.ToStreet) path.Enqueue(p);
             path.Enqueue(OfficePaths.Street);
             walking = true; delay = 0;
         }
@@ -103,8 +106,10 @@ namespace StartGate
 
         void Step(float dt)
         {
-            rig.Play(Move.Walk, 0.25f, StepRate);
-            float left = Pace * dt;
+            pace = Mathf.MoveTowards(pace, RevolvingDoor.IsInside(transform.position) ? DoorPace : Pace, 4 * dt);
+            rig.Play(Move.Walk, 0.25f, StepRate * pace / Pace);
+            var before = transform.position;
+            float left = pace * dt;
             while (left > 0 && path.Count > 0)
             {
                 var to = path.Peek() - transform.position;
@@ -114,6 +119,13 @@ namespace StartGate
                 to.y = 0;
                 if (to.sqrMagnitude > 1e-4f)
                     transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(to), TurnSpeed * dt);
+            }
+            RevolvingDoor.Pass(this, before, transform.position);
+            if (entering && transform.position.z > OfficePaths.DoorZ)
+            {
+                entering = false;
+                var game = GameManager.Instance;
+                if (game != null && game.View != null) game.View.FollowInside(this);      // kamera dışarıdaysa onunla içeri girer
             }
             if (path.Count > 0) return;
             walking = false;
@@ -145,7 +157,8 @@ namespace StartGate
                 walking = true;
                 return;
             }
-            rig.Play(Random.value < 0.7f ? Move.Sit : Move.SitTalk, 0.4f);
+            bool quiet = Random.value < 0.7f;
+            rig.Play(sits ? quiet ? Move.Sit : Move.SitTalk : quiet ? Move.Idle : Move.Talk, 0.4f);
             timer = Random.Range(2f, 4f);
             thinking = !thinking;
             if (!thinking) Act(0.4f);
@@ -161,80 +174,110 @@ namespace StartGate
         }
     }
 
-    /// <summary>Ofisin yürüyüş yolları. Masaların ve toplantı masasının arasından geçen elle konmuş noktalar.</summary>
+    /// <summary>Ofisin yürüyüş yolları. Oda içinde eşyaların etrafından geçen en kısa yol her seferinde yeniden bulunur.</summary>
     public static class OfficePaths
     {
-        public static readonly Vector3 Street = new Vector3(5.7f, 0, -9.2f);
-        public static readonly Vector3[] FromStreet = { OfficeSpots.Walk[0], OfficeSpots.Walk[1], OfficeSpots.Walk[2], OfficeSpots.OfficeDoor };
+        public static readonly Vector3 Street = new Vector3(5.7f, -0.21f, -10.7f);
+        public const float DoorZ = -8.5f;                 // binanın ön cephesi, bunu geçen içeridedir
+        public static readonly Vector3[] FromStreet = Join(RevolvingDoor.Arc(-75, 75), OfficeSpots.Walk[0], OfficeSpots.Walk[1], OfficeSpots.Walk[2], OfficeSpots.OfficeDoor);
+        public static readonly Vector3[] ToStreet = Join(new[] { OfficeSpots.OfficeDoor, OfficeSpots.Walk[2], OfficeSpots.Walk[1], OfficeSpots.Walk[0] }, new List<Vector3>(RevolvingDoor.Arc(105, 255)).ToArray());
         public static readonly Vector3 Coffee = new Vector3(-3.35f, 0, 2.95f), Board = new Vector3(-0.95f, 0, 3.1f);
 
-        static readonly List<Vector3> nodes = new List<Vector3>();
-        static readonly List<List<int>> links = new List<List<int>>();
-
-        static int Node(float x, float z) { nodes.Add(new Vector3(x, 0, z)); links.Add(new List<int>()); return nodes.Count - 1; }
-        static void Link(int a, int b) { links[a].Add(b); links[b].Add(a); }
-
-        static OfficePaths()
+        static Vector3[] Join(IEnumerable<Vector3> first, params Vector3[] rest)
         {
-            int door = Node(OfficeSpots.OfficeDoor.x, OfficeSpots.OfficeDoor.z);
-            int south = Node(1.15f, -3.0f), middle = Node(1.15f, -0.4f), north = Node(1.15f, 2.55f), hall = Node(2.6f, -1.9f);
-            Link(door, south); Link(door, hall); Link(south, middle); Link(south, hall); Link(middle, hall); Link(middle, north);
-
-            // Masa sıralarının arkasındaki koridorlar
-            int a = south, b = middle, c = north;
-            foreach (float x in new[] { 0.2f, -1.4f, -3f })
-            {
-                int s = Node(x, -3.0f), m = Node(x, -0.4f), n = Node(x, 2.55f);
-                Link(a, s); Link(b, m); Link(c, n);
-                a = s; b = m; c = n;
-            }
-            int coffee = Node(Coffee.x, Coffee.z), board = Node(Board.x, Board.z);
-            Link(coffee, c); Link(board, Near(new Vector3(-1.4f, 0, 2.55f)));
-
-            // Toplantı masasının çevresi
-            var center = new Vector3(2.6f, 0, 0.3f);
-            int first = -1, last = -1;
-            for (int i = 0; i < 12; i++)
-            {
-                var p = center + Quaternion.Euler(0, i * 30, 0) * Vector3.forward * 1.42f;
-                int r = Node(Mathf.Min(p.x, 3.8f), p.z);
-                if (first < 0) first = r; else Link(last, r);
-                last = r;
-                if (i == 6) Link(r, hall);
-                if (i == 9) Link(r, middle);
-            }
-            Link(last, first);
+            var all = new List<Vector3>(first);
+            all.AddRange(rest);
+            return all.ToArray();
         }
 
-        static int Near(Vector3 p)
+        // Oda 8 x 8 m, çeyrek metrelik kareler
+        const int Size = 32;
+        const float Step = 0.25f;
+        static readonly bool[] blocked = new bool[Size * Size];
+        static readonly float[] cost = new float[Size * Size];
+        static readonly int[] back = new int[Size * Size];
+        static readonly Queue<int> open = new Queue<int>();
+
+        static Vector3 Center(int cell) => new Vector3((cell % Size + 0.5f) * Step - 4, 0, (cell / Size + 0.5f) * Step - 4);
+
+        /// <summary>
+        /// from'dan to'ya yol. İkisi de sandalye gibi dolu bir yer olabilir: en yakın boş kareden başlar, hedefe en çok yaklaşan karede biter.
+        /// Son nokta tam hedeftir. Yol kapalıysa kişi son kısmı düz yürür, takılıp kalmaz.
+        /// </summary>
+        public static List<Vector3> Find(Vector3 from, Vector3 to)
         {
-            int best = 0;
-            for (int i = 1; i < nodes.Count; i++) if ((nodes[i] - p).sqrMagnitude < (nodes[best] - p).sqrMagnitude) best = i;
+            for (int i = 0; i < blocked.Length; i++)
+            {
+                blocked[i] = Physics.CheckBox(Center(i) + Vector3.up * 0.5f, new Vector3(0.2f, 0.3f, 0.2f), Quaternion.identity, Physics.AllLayers, QueryTriggerInteraction.Ignore);
+                cost[i] = float.MaxValue;
+                back[i] = -1;
+            }
+            int start = Nearest(from, false);
+            if (start < 0) return new List<Vector3> { to };
+
+            cost[start] = 0;
+            open.Clear();
+            open.Enqueue(start);
+            while (open.Count > 0)
+            {
+                int cell = open.Dequeue(), x = cell % Size, z = cell / Size;
+                for (int dz = -1; dz <= 1; dz++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int nx = x + dx, nz = z + dz;
+                        if (nx < 0 || nz < 0 || nx >= Size || nz >= Size) continue;
+                        int next = nz * Size + nx;
+                        if (blocked[next] || blocked[z * Size + nx] || blocked[nz * Size + x]) continue;    // köşeden kesmesin
+                        float c = cost[cell] + (dx != 0 && dz != 0 ? 1.414f : 1);
+                        if (c >= cost[next] - 0.001f) continue;
+                        cost[next] = c;
+                        back[next] = cell;
+                        open.Enqueue(next);
+                    }
+            }
+
+            var cells = new List<Vector3>();
+            for (int i = Nearest(to, true); i >= 0; i = back[i]) cells.Insert(0, Center(i));
+
+            // Arası boş olan noktaları atla ki zikzak yürümesin
+            var path = new List<Vector3> { cells[0] };
+            for (int i = 0; i < cells.Count - 1;)
+            {
+                int far = cells.Count - 1;
+                while (far > i + 1 && !IsClear(cells[i], cells[far])) far--;
+                path.Add(cells[far]);
+                i = far;
+            }
+            path.Add(to);
+            return path;
+        }
+
+        static int Nearest(Vector3 p, bool reached)
+        {
+            int best = -1;
+            float distance = float.MaxValue;
+            for (int i = 0; i < blocked.Length; i++)
+            {
+                if (blocked[i] || reached && cost[i] == float.MaxValue) continue;
+                var d = Center(i) - p;
+                d.y = 0;
+                if (d.sqrMagnitude >= distance) continue;
+                distance = d.sqrMagnitude;
+                best = i;
+            }
             return best;
         }
 
-        /// <summary>En kısa yol (Dijkstra). Son nokta tam hedeftir.</summary>
-        public static List<Vector3> Find(Vector3 from, Vector3 to)
+        static bool IsClear(Vector3 a, Vector3 b)
         {
-            int start = Near(from), end = Near(to), n = nodes.Count;
-            var cost = new float[n]; var back = new int[n]; var done = new bool[n];
-            for (int i = 0; i < n; i++) { cost[i] = float.MaxValue; back[i] = -1; }
-            cost[start] = 0;
-            while (true)
+            int steps = Mathf.CeilToInt(Vector3.Distance(a, b) / (Step * 0.4f));
+            for (int i = 0; i <= steps; i++)
             {
-                int k = -1;
-                for (int i = 0; i < n; i++) if (!done[i] && cost[i] < float.MaxValue && (k < 0 || cost[i] < cost[k])) k = i;
-                if (k < 0 || k == end) break;
-                done[k] = true;
-                foreach (int j in links[k])
-                {
-                    float d = cost[k] + Vector3.Distance(nodes[k], nodes[j]);
-                    if (d < cost[j]) { cost[j] = d; back[j] = k; }
-                }
+                var p = Vector3.Lerp(a, b, (float)i / steps);
+                int x = Mathf.Clamp(Mathf.FloorToInt((p.x + 4) / Step), 0, Size - 1), z = Mathf.Clamp(Mathf.FloorToInt((p.z + 4) / Step), 0, Size - 1);
+                if (blocked[z * Size + x]) return false;
             }
-            var path = new List<Vector3> { to };
-            for (int i = end; i >= 0; i = back[i]) path.Insert(0, nodes[i]);
-            return path;
+            return true;
         }
     }
 }

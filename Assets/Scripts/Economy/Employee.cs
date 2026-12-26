@@ -12,17 +12,20 @@ namespace StartGate
     /// </summary>
     public class Employee
     {
-        public int Id, Desk;                // Desk: OfficeSpots.Desks sırası, 1-5. Adayken 0
-        public string Name = "";
+        public int Id, Desk;                // Desk: Workplaces sırası, 1-5. Adayken 0
+        public string Name = "", Trait = "", TraitDescription = "";   // TeamLooks doldurur
+        public int Age;
         public Role Role;
         public int Skill = 2;               // 1-3 yıldız
         public float Wage = GameConfig.WagePerDay, Morale = 70;
         public int Games, GamesSinceRaise;
         public Wish Wish;
+        public bool HasWorkplace = true;    // masası, sandalyesi ve bilgisayarı var mı, Workplaces günceller. Yoksa çalışamaz
+        public float GearSpeed = 1;         // masasındaki bilgisayar, GameState günceller
         public bool WishDone, InsistsOnWage; // InsistsOnWage: karşı teklif verdi, düşüğü artık kabul etmez
 
-        public float Speed => TeamConfig.SkillSpeed[Skill - 1]
-            * (Morale >= TeamConfig.HappyFrom ? TeamConfig.HappySpeed : Unhappy ? TeamConfig.UnhappySpeed : 1);
+        public float Speed => !HasWorkplace ? 0 : TeamConfig.SkillSpeed[Skill - 1]
+            * GearSpeed * (Morale >= TeamConfig.HappyFrom ? TeamConfig.HappySpeed : Unhappy ? TeamConfig.UnhappySpeed : 1);
         public bool Unhappy => Morale < TeamConfig.UnhappyBelow;    // ekranda kırmızı isim
         public bool WillLeave => Morale < TeamConfig.LeaveBelow;
         public bool WantsRaise => GamesSinceRaise >= TeamConfig.RaiseEvery;

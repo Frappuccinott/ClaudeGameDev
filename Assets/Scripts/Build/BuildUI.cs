@@ -9,7 +9,7 @@ public class BuildUI : MonoBehaviour
 {
     // Renkler UISkin'de
     static readonly Color WindowColor = UISkin.Face, TitleColor = UISkin.Teal, RowColor = UISkin.Lite, ShadeColor = UISkin.Shade, InkColor = UISkin.Ink;
-    static readonly Color DimColor = UISkin.Dim, HighlightColor = UISkin.Yellow, GoodColor = UISkin.Teal, CancelColor = UISkin.Red;
+    static readonly Color HighlightColor = UISkin.Yellow, GoodColor = UISkin.Teal, CancelColor = UISkin.Red;
     static readonly Color BackdropColor = new Color(0f, 0f, 0f, 0.35f);
     static readonly Vector2 Center = new Vector2(0.5f, 0.5f);
     static readonly Vector2 TopLeft = new Vector2(0f, 1f);
@@ -18,8 +18,8 @@ public class BuildUI : MonoBehaviour
     const string OtherGroup = "Dekor";
     static readonly string[] Tabs = { AllGroups, "Bilgisayar", "Masa", "Sandalye", OtherGroup };
 
-    const int Columns = 6;
-    const float CardWidth = 180f;
+    const int Columns = 7;
+    const float CardWidth = 165f;
     const float CardHeight = 150f;
     const float Gap = 12f;
     const float TitleHeight = 40f;
@@ -39,10 +39,12 @@ public class BuildUI : MonoBehaviour
     Text moneyText;
     Text marketMoneyText;
     Text buildText;
+    Text cancelText;
     Text emptyText;
     Image affordableImage;
+    GameObject canvasObject;
     GameObject backdrop;
-    GameObject marketButton;
+    Button marketButton, editButton;
     GameObject marketPanel;
     GameObject marketFrame;
     GameObject buildBar;
@@ -52,16 +54,15 @@ public class BuildUI : MonoBehaviour
     bool onlyAffordable;
 
     public event Action<FurnitureItem> BuyRequested;
+    public event Action EditRequested;
     public event Action CancelRequested;
-
-    /// <summary>Para dışındaki şart: yükseltilecek masa kaldı mı.</summary>
-    public Func<FurnitureItem, bool> CanBuy;
 
     public void Create()
     {
         // GameManager varken market oyun ekranlarının üstünde açılır ve para üst çubukta yazar.
         bool inGame = StartGate.GameManager.Instance != null;
         Transform root = CreateCanvas("BuildCanvas", transform, inGame ? 5 : 0);
+        canvasObject = root.gameObject;
 
         // Market açıkken arkayı karartır, dışarı tıklanınca marketi kapatır ve tıklamayı oyuna geçirmez.
         Button backdropButton = CreateButton("Backdrop", root, "", BackdropColor, Vector2.zero, Vector2.zero, Vector2.zero, CloseMarket);
@@ -73,20 +74,8 @@ public class BuildUI : MonoBehaviour
         moneyText = CreateText(moneyBox, "", 22);
         moneyBox.gameObject.SetActive(!inGame);
 
-        Button market = CreateButton("MarketButton", root, "Market", inGame ? RowColor : HighlightColor, new Vector2(1f, 0f),
-            inGame ? new Vector2(-8f, 5f) : new Vector2(-20f, 20f), new Vector2(170f, inGame ? 30f : 56f), OpenMarket);
-        SetLabel(market, inGame ? 13 : 20, InkColor);
-        if (inGame)
-        {
-            // GameUI'nin çizdiği Ofis grubunun içindeki tuş
-            var place = (RectTransform)market.transform;
-            place.anchorMin = place.anchorMax = place.pivot = Vector2.zero;
-            place.anchoredPosition = new Vector2(304f, 4f);
-            place.sizeDelta = new Vector2(54f, 52f);
-            market.GetComponentInChildren<Text>().rectTransform.offsetMax = new Vector2(0f, -30f);
-            UISkin.Icon(market.transform, "chair", 27f, 18f, 26f, InkColor);
-        }
-        marketButton = market.gameObject;
+        marketButton = CreateTool(root, "Market", "chair", 0, inGame, OpenMarket);
+        editButton = CreateTool(root, "Düzenle", "table_restaurant", 1, inGame, () => EditRequested?.Invoke());
 
         CreateMarket(root);
 
@@ -95,10 +84,23 @@ public class BuildUI : MonoBehaviour
         buildBar = bar.gameObject;
         buildText = CreateText(bar, "", 18);
         buildText.rectTransform.offsetMax = new Vector2(-130f, 0f);
-        CreateButton("Cancel", bar, "Vazgeç", CancelColor, new Vector2(1f, 0.5f), new Vector2(-8f, 0f),
-            new Vector2(115f, 40f), () => CancelRequested?.Invoke());
+        cancelText = CreateButton("Cancel", bar, "Vazgeç", CancelColor, new Vector2(1f, 0.5f), new Vector2(-8f, 0f),
+            new Vector2(115f, 40f), () => CancelRequested?.Invoke()).GetComponentInChildren<Text>();
 
         ShowNormalMode();
+    }
+
+    /// <summary>Oyunda GameUI'nin çizdiği Ofis grubunun içindeki tuş, eski sahnede sağ altta üst üste iki buton.</summary>
+    static Button CreateTool(Transform root, string label, string icon, int index, bool inGame, Action onClick)
+    {
+        Button button = CreateButton(label, root, label, inGame ? RowColor : HighlightColor, inGame ? Vector2.zero : new Vector2(1f, 0f),
+            inGame ? new Vector2(304f + index * 58f, 4f) : new Vector2(-20f, 20f + index * 64f),
+            inGame ? new Vector2(54f, 52f) : new Vector2(170f, 56f), onClick);
+        SetLabel(button, inGame ? 13 : 20, InkColor);
+        if (!inGame) return button;
+        button.GetComponentInChildren<Text>().rectTransform.offsetMax = new Vector2(0f, -30f);
+        UISkin.Icon(button.transform, icon, 27f, 18f, 26f, InkColor);
+        return button;
     }
 
     void CreateMarket(Transform root)
@@ -133,6 +135,7 @@ public class BuildUI : MonoBehaviour
         foreach (FurnitureItem item in FurnitureCatalog.Items) cards.Add(CreateCard(panel, item));
 
         RectTransform empty = CreateBox("Empty", panel, Color.clear, TopLeft, new Vector2(0f, -ListTop), new Vector2(size.x, CardHeight));
+        empty.GetComponent<Image>().raycastTarget = false;     // saydam kutu ilk sıradaki kartların tıklamasını yutmasın
         emptyText = CreateText(empty, "Bu filtrede eşya yok.", 18);
         emptyText.color = Color.white;
     }
@@ -231,13 +234,11 @@ public class BuildUI : MonoBehaviour
         foreach (Card card in cards)
         {
             FurnitureItem item = card.Item;
-            bool enoughMoney = money >= item.Price;
-            bool hasPlace = CanBuy == null || CanBuy(item);
-            bool available = enoughMoney && hasPlace;
+            bool available = money >= item.Price;
 
             card.Button.interactable = available;
-            card.Price.text = hasPlace ? item.Price.ToString() : "Takılacak masa yok";
-            card.Price.color = !hasPlace ? DimColor : enoughMoney ? GoodColor : CancelColor;
+            card.Price.text = PriceLabel(item);
+            card.Price.color = available ? GoodColor : CancelColor;
             Color picture = card.Picture.sprite != null ? Color.white : item.Color;
             picture.a = available ? 1f : 0.45f;
             card.Picture.color = picture;
@@ -252,6 +253,10 @@ public class BuildUI : MonoBehaviour
         }
         emptyText.gameObject.SetActive(shown == 0);
     }
+
+    // Eşyanın etkisi GameState'te işler, GameManager olmayan sahnede yazılmaz.
+    static string PriceLabel(FurnitureItem item) =>
+        StartGate.GameManager.Instance != null ? $"{item.Price}, {StartGate.ShopModels.Effect(item.Name)}" : item.Price.ToString();
 
     void OpenMarket()
     {
@@ -268,18 +273,31 @@ public class BuildUI : MonoBehaviour
         backdrop.SetActive(false);
     }
 
-    public void ShowBuildMode(FurnitureItem item)
+    public void ShowBuildMode(string help, string cancel)
     {
-        buildText.text = $"{item.Name}:  Sol tık yerleştir   |   R / sağ tık döndür   |   Esc vazgeç";
+        buildText.text = help;
+        cancelText.text = cancel;
         CloseMarket();
-        marketButton.SetActive(false);
+        ShowTools(false);
         buildBar.SetActive(true);
     }
+
+    void ShowTools(bool on)
+    {
+        marketButton.gameObject.SetActive(on);
+        editButton.gameObject.SetActive(on);
+    }
+
+    /// <summary>Toplantı, Demo Day ve sonuç ekranlarında ofis düzenlenmez.</summary>
+    public void SetAvailable(bool on) => marketButton.interactable = editButton.interactable = on;
+
+    /// <summary>Açılışta Market tuşu gizlenir.</summary>
+    public void SetVisible(bool visible) => canvasObject.SetActive(visible);
 
     public void ShowNormalMode()
     {
         CloseMarket();
         buildBar.SetActive(false);
-        marketButton.SetActive(true);
+        ShowTools(true);
     }
 }

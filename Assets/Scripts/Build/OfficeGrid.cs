@@ -8,13 +8,17 @@ public static class OfficeGrid
     public static int CellsX = 20;
     public static int CellsZ = 14;
 
-    const float LineHeight = 0.01f;
+    const float LineHeight = 0.03f;      // toplantı halısı 0,02 m, çizgiler altında kalmasın
 
     /// <summary>Verilen noktaya en yakın, tabanı ızgaraya oturan ve odanın içinde kalan merkez.</summary>
     public static Vector3 Snap(Vector3 point, Vector2Int cells)
     {
         return new Vector3(SnapAxis(point.x, cells.x, CellsX), 0f, SnapAxis(point.z, cells.y, CellsZ));
     }
+
+    /// <summary>Nokta odanın içinde, duvara yapışık değil mi.</summary>
+    public static bool Contains(Vector3 point) =>
+        Mathf.Abs(point.x) < CellsX * CellSize * 0.5f - 0.2f && Mathf.Abs(point.z) < CellsZ * CellSize * 0.5f - 0.2f;
 
     static float SnapAxis(float value, int size, int total)
     {

@@ -49,9 +49,15 @@ def use(arm, act):
     if act and act.slots: arm.animation_data.action_slot = act.slots[0]
 
 
+LAST = {}                                             # kemigin bir onceki anahtari
+
+
 def key(arm, f):
     for b in arm.pose.bones:
         b.rotation_mode = "QUATERNION"
+        q = b.rotation_quaternion.copy()                # isaret ters donerse ara karelerde kol firlar
+        if f > 0 and b.name in LAST: q.make_compatible(LAST[b.name])
+        LAST[b.name] = q; b.rotation_quaternion = q
         b.keyframe_insert("rotation_quaternion", frame=f)
     arm.pose.bones["pelvis"].keyframe_insert("location", frame=f)
 

@@ -39,6 +39,10 @@ namespace StartGate
         public const float MaxEnergy = 100, EnergyDrain = 1.5f, EnergyDrainCoffee = 0.75f, DemoDayEnergy = 30, BreakEnergy = 40;
         public const float SprintRate = 0.08f;
 
+        // Market eşyaları. Seviye 0 başlangıç takımıdır, bonusu yoktur
+        public const float PcSpeedPerLevel = 0.03f, ChairRestPerLevel = 0.03f, DeskRestPerLevel = 0.03f, DecorMorale = 1;
+        public const int MaxDecorBonus = 5;     // en çok bu kadar farklı dekor sayılır
+
         public const float WorkPerStar = 0.10f, CostPerStar = 0.10f, MatchInterest = 0.15f, OtherInterest = 0.05f;
         public static readonly float[] PriceSteps = { 0.5f, 0.75f, 1, 1.25f, 1.5f };
 

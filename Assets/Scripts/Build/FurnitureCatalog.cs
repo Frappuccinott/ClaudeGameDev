@@ -10,8 +10,8 @@ public class FurnitureItem
     public readonly Color Color;
     public readonly bool EmitsLight;
 
-    /// <summary>Izgaraya konmaz, masadaki eskisinin yerine geçer.</summary>
-    public bool IsUpgrade => Cells == Vector2Int.zero;
+    /// <summary>Bilgisayar, sandalye ya da masa: boş yere konabilir ya da çalışanın masasındaki eskisinin yerine geçer.</summary>
+    public bool IsUpgrade { get { var item = StartGate.ShopModels.Find(Name); return item != null && item.IsUpgrade; } }
     public bool HasIcon => StartGate.ShopModels.Find(Name) != null;
 
     public FurnitureItem(string name, int price, int cellsX, int cellsZ, float height, Color color, bool emitsLight = false)
@@ -36,18 +36,21 @@ public static class FurnitureCatalog
 
     public static readonly FurnitureItem[] Items =
     {
-        // Yükseltmeler. En eski bilgisayar, plastik sandalye ve ahşap masa her yeni masayla bedava gelir
-        Upgrade("90'lar Bilgisayarı", 100),
-        Upgrade("Dizüstü", 180),
-        Upgrade("Modern Bilgisayar", 280),
-        Upgrade("Holo Bilgisayar", 600),
-        Upgrade("Çalışma Masası", 120),
-        Upgrade("Modern Masa", 260),
-        Upgrade("Ofis Sandalyesi", 60),
-        Upgrade("Ergonomik Koltuk", 140),
-        Upgrade("Yönetici Koltuğu", 240),
+        // Çalışma yeri: masa + sandalye + bilgisayar. Her grubun ilki kurucuda hazır gelir
+        Pc("Eski Bilgisayar", 50),
+        Pc("90'lar Bilgisayarı", 100),
+        Pc("Dizüstü", 180),
+        Pc("Modern Bilgisayar", 280),
+        Pc("Holo Bilgisayar", 600),
+        Desk("Ahşap Masa", 50),
+        Desk("Çalışma Masası", 120),
+        Desk("Modern Masa", 260),
+        Chair("Plastik Sandalye", 20),
+        Chair("Ofis Sandalyesi", 60),
+        Chair("Ergonomik Koltuk", 140),
+        Chair("Yönetici Koltuğu", 240),
 
-        // Izgaraya konanlar
+        // Dekor
         new FurnitureItem("Işık", 60, 1, 1, 1.6f, new Color(1f, 0.88f, 0.5f), emitsLight: true),
         new FurnitureItem("Bitki", 30, 1, 1, 0.9f, new Color(0.3f, 0.65f, 0.35f)),
         new FurnitureItem("Kanepe", 150, 4, 2, 0.6f, new Color(0.75f, 0.3f, 0.35f)),
@@ -58,5 +61,8 @@ public static class FurnitureCatalog
         new FurnitureItem("Atari Makinesi", 400, 2, 2, 1.8f, new Color(0.42f, 0.18f, 0.55f)),
     };
 
-    static FurnitureItem Upgrade(string name, int price) => new FurnitureItem(name, price, 0, 0, 0.5f, new Color(0.5f, 0.55f, 0.65f));
+    static readonly Color GearColor = new Color(0.5f, 0.55f, 0.65f);
+    static FurnitureItem Pc(string name, int price) => new FurnitureItem(name, price, 2, 1, 0.6f, GearColor);
+    static FurnitureItem Desk(string name, int price) => new FurnitureItem(name, price, 3, 2, 0.75f, GearColor);
+    static FurnitureItem Chair(string name, int price) => new FurnitureItem(name, price, 1, 1, 1.1f, GearColor);
 }

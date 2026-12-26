@@ -28,7 +28,8 @@ namespace StartGate
         Text moneyText, wageText, dateText, fameText, newsText, teamText;
         readonly Image[] energy = new Image[10];
         Button coffeeButton;
-        Text coffeeText;
+        Text coffeeText, musicText;
+        Image musicButton;
         RectTransform newsBox;
         readonly Image[] speedButtons = new Image[3];
         readonly List<(Button button, Window window)> tools = new List<(Button, Window)>();
@@ -36,9 +37,14 @@ namespace StartGate
         Action live;                    // açık ekranın her kare güncellenen kısmı
         Window window;
         string note = "";               // işe alma cevabı
+        string warning;                 // masası olmayan çalışan var
         int juryShown, drawnMoney;
         float juryTime;
-        bool reviewed, dirty = true;
+        bool reviewed, tipsClosed, dirty = true;
+        bool documentOpen, processOpen = true;      // alttaki Proje tuşuyla açılıp kapanan iki pencere
+        Button projectButton;
+        RawImage projectIcon;
+        Text projectText;
         Employee asking;
         List<Employee> gone = new List<Employee>();
         readonly List<string> news = new List<string>();
@@ -85,7 +91,7 @@ namespace StartGate
             Icon(top, "bolt", 360, 60, 22, Ink);
             for (int i = 0; i < 10; i++) energy[i] = Box(top, Teal, 376 + i * 9.6f, 50, 7, 20).GetComponent<Image>();
 
-            // Altta araç grupları. Market düğmesini BuildUI koyar
+            // Altta araç grupları. Market ve Düzenle düğmelerini BuildUI koyar
             var team = Tray("Ekip", Blue, 12, 3);
             teamText = Label((RectTransform)team.parent, "", 100, 3, 78, 22, 15, Color.white, TextAnchor.MiddleRight);
             Tool(team, "Ekip", "groups", 0, Window.Ekip);
@@ -93,11 +99,23 @@ namespace StartGate
             coffeeButton = Key(team, "", "coffee", 121, 5, 54, 52, () => S.BuyCoffee());
             coffeeText = coffeeButton.GetComponentInChildren<Text>();
             Tool(Tray("Piyasa", Magenta, 212, 1), "Şirketler", "apartment", 0, Window.Sirketler);
-            Tray("Ofis", Teal, 296, 1);
-            newsBox = Dock(canvas, Vector2.zero, new Vector2(382, 8), 886, 30, Line);
+            Tray("Ofis", Teal, 296, 2);
+            projectButton = Key(Tray("Proje", Yellow, 438, 1), "", "description", 5, 5, 54, 52, ToggleProject);
+            projectIcon = projectButton.GetComponentInChildren<RawImage>();
+            projectText = projectButton.GetComponentInChildren<Text>();
+            // Sağ üst köşe: arka plan müziği
+            var music = Dock(canvas, Vector2.one, new Vector2(-10, -8), 64, 60, Line);
+            MakeRound(music, 10);
+            musicButton = Key(music, "", "music_note", 4, 4, 56, 52, () => MusicPlayer.Muted = !MusicPlayer.Muted).image;
+            musicText = musicButton.GetComponentInChildren<Text>();
+            newsBox = Dock(canvas, Vector2.zero, new Vector2(522, 8), 746, 30, Line);
             MakeRound(newsBox, 8);
             Icon(newsBox, "newspaper", 18, 15, 20, Yellow);
-            newsText = Label(newsBox, "", 36, 0, 840, 30, 15, Color.white);
+            newsText = Label(newsBox, "", 36, 0, 700, 30, 15, Color.white);
+            newsText.verticalOverflow = VerticalWrapMode.Truncate;     // uzun haber tek satıra küçülerek sığsın
+            newsText.resizeTextForBestFit = true;
+            newsText.resizeTextMinSize = 10;
+            newsText.resizeTextMaxSize = 15;
 
             game.Restarted += Listen;
             Listen();
@@ -105,6 +123,7 @@ namespace StartGate
 
         void Listen()
         {
+            tipsClosed = false;
             news.Clear();
             Portraits.Clear();
             game.Speed = 1;
@@ -117,6 +136,7 @@ namespace StartGate
         void OnPhase(Phase phase)
         {
             dirty = true;
+            if (phase == Phase.ProjeSec) { documentOpen = false; processOpen = true; }     // toplantıdan dönünce süreç oyuncunun bıraktığı gibi kalır
             if (phase == Phase.Cikis) { juryShown = 0; juryTime = Time.unscaledTime; }
             if (phase == Phase.Sonuc) { reviewed = false; gone.Clear(); }
             if (phase != Phase.ProjeSec && phase != Phase.Uretim) Open(Window.Yok);
@@ -130,8 +150,22 @@ namespace StartGate
             dirty = true;
         }
 
+        bool ProjectOpen => S.Phase == Phase.ProjeSec ? documentOpen : S.Phase == Phase.Uretim && processOpen;
+
+        void ShowProject(bool on)
+        {
+            if (S.Phase == Phase.ProjeSec) documentOpen = on; else processOpen = on;
+            Open(Window.Yok);
+        }
+
+        /// <summary>Alttaki Proje tuşu. Başka bir pencere öndeyse onu kapatıp projeyi öne getirir.</summary>
+        void ToggleProject() => ShowProject(!ProjectOpen || window != Window.Yok);
+
         void Update()
         {
+            game.DocumentOpen = documentOpen && !BuildMode.Placing && S.Phase == Phase.ProjeSec;
+            canvas.gameObject.SetActive(!game.Arriving);
+            if (game.Arriving) return;
             moneyText.text = Money(S.Money);
             wageText.text = S.WagePerDay > 0 ? $"-{S.WagePerDay.ToString("0.0", Tr)} / gün" : "maaş yok";
             dateText.text = S.Date.ToString("d MMMM yyyy", Tr);
@@ -141,8 +175,14 @@ namespace StartGate
             coffeeButton.interactable = S.Phase == Phase.ProjeSec && !S.HasCoffee && S.Money >= GameConfig.CoffeeCost;
             coffeeText.text = S.HasCoffee ? "Var" : $"Kahve {GameConfig.CoffeeCost:0}";
             for (int i = 0; i < 3; i++) speedButtons[i].color = game.Speed == (i == 2 ? 3 : i) ? Accent : Card;
-            bool working = S.Phase == Phase.ProjeSec || S.Phase == Phase.Uretim;
+            musicButton.color = MusicPlayer.Muted ? Card : Accent;
+            musicText.text = MusicPlayer.Muted ? "Kapalı" : "Müzik";
+            bool working = !BuildMode.Placing && (S.Phase == Phase.ProjeSec || S.Phase == Phase.Uretim);
             foreach (var (button, target) in tools) { button.interactable = working; button.image.color = window == target ? Accent : Card; }
+            projectButton.interactable = working;
+            projectButton.image.color = ProjectOpen && window == Window.Yok ? Accent : Card;
+            projectText.text = S.Phase == Phase.ProjeSec ? "Belge" : "Süreç";
+            SetIcon(projectIcon, S.Phase == Phase.ProjeSec ? "description" : "trending_up");
             newsBox.gameObject.SetActive(news.Count > 0);
             newsText.text = string.Join("  •  ", news);
 
@@ -150,13 +190,17 @@ namespace StartGate
 
             // İsim yazarken Q / E kamerayı döndürmesin
             var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-            if (game.View != null) game.View.enabled = selected == null || selected.GetComponent<InputField>() == null;
+            if (game.View != null) game.View.Typing = selected != null && selected.GetComponent<InputField>() != null;
 
             // Marketten alışveriş açık belgedeki kalan parayı değiştirir. Üretimde para sürekli akar, orada çubuklar kendisi güncellenir
             int money = Mathf.FloorToInt(S.Money);
             if (money != drawnMoney && (S.Phase == Phase.ProjeSec || window != Window.Yok)) dirty = true;
 
+            string missing = Workplaces.Warning(game);
+            if (missing != warning) { warning = missing; dirty = true; }
+
             if (dirty) Draw();
+            if (screen.gameObject.activeSelf == BuildMode.Placing) screen.gameObject.SetActive(!BuildMode.Placing);   // eşya yerleştirirken pencereler ofisi örtmesin
             live?.Invoke();
         }
 
@@ -174,17 +218,53 @@ namespace StartGate
 
             switch (S.Phase)
             {
-                case Phase.ProjeSec: DrawDesign(); DrawCalendar(); break;
-                case Phase.Uretim: DrawProduction(); DrawCalendar(); break;
+                case Phase.ProjeSec: if (documentOpen) DrawDesign(); DrawCalendar(); break;
+                case Phase.Uretim: if (processOpen) DrawProduction(); DrawCalendar(); break;
                 case Phase.Toplanti: DrawMeeting(); break;
                 case Phase.DemoDay: DrawDemoDay(); break;
                 case Phase.Cikis: DrawRelease(); break;
                 case Phase.Sonuc: DrawResult(); break;
                 default: DrawEnd(); break;
             }
+            DrawTip();
             if (window == Window.IseAlma) DrawHiring();
             else if (window == Window.Ekip) DrawTeam();
             else if (window == Window.Sirketler) DrawCompanies();
+        }
+
+        /// <summary>
+        /// İlk oyunda sıradaki adımı söyleyen küçük şerit. X ile kapanır, ikinci oyunda çıkmaz.
+        /// Masası olmayan çalışan varsa yerine kırmızı uyarı çıkar, o kapanmaz.
+        /// </summary>
+        void DrawTip()
+        {
+            if (S.Phase != Phase.ProjeSec && S.Phase != Phase.Uretim || warning == null && (tipsClosed || S.GamesReleased > 0)) return;
+            var tip = Dock(screen, Vector2.zero, new Vector2(522, 44), 662, 46, warning != null ? Red : Line);
+            MakeRound(tip, 10);
+            if (warning != null)
+            {
+                Icon(tip, "table_restaurant", 24, 23, 28, Color.white);
+                Label(tip, warning, 46, 0, 606, 46, 16, Color.white);
+                return;
+            }
+            Icon(tip, "help", 24, 23, 28, Accent);
+            Label(tip, !ProjectOpen ? ClosedTip : S.Phase == Phase.Uretim ? ProductionTip : DesignTip(), 46, 0, 566, 46, 16, Color.white);
+            Icon(Btn(tip, "", 620, 8, 32, 31, Red, () => tipsClosed = true).transform, "close", 16, 14, 20, Color.white);
+        }
+
+        const string ProductionTip = "İpucu: Kod ve tasarımı ideal çizgisine yaklaştır. Kurucu düğmeleriyle dengeyi değiştir.";
+
+        string ClosedTip => S.Phase == Phase.Uretim ? "İpucu: Süreç penceresi altta. Açmak için Proje grubundaki Süreç tuşuna bas."
+            : "İpucu: Yeni oyuna başlamak için alttaki Belge tuşuna bas.";
+
+        string DesignTip()
+        {
+            var d = game.Design;
+            var v = S.Preview(d);
+            if (v.Problem != null) return $"İpucu: {v.Problem}. İlk oyun için küçük boyut yeter.";
+            if (d.MissingStars > 0) return "İpucu: Türünü seç, sağdan yanında yeşil rozet olan özellikleri işaretle.";
+            if (v.GoesBankrupt) return "İpucu: Bu oyun kasayı batırır. Boyutu küçült ya da özellik çıkar.";
+            return "İpucu: Oyununun türünü ve özelliklerini seç, sonra Geliştir'e bas.";
         }
 
         // ---- 1. Tasarım Belgesi ----
@@ -196,7 +276,7 @@ namespace StartGate
         {
             var d = game.Design;
             var v = S.Preview(d);
-            var p = Win("Tasarım Belgesi", new Vector2(0, 1), new Vector2(14, -74), 1030, 504, false, Yellow, "description");
+            var p = Win("Tasarım Belgesi", new Vector2(0, 1), new Vector2(14, -74), 1030, 504, false, Yellow, "description", () => ShowProject(false));
 
             // Sol: oyunun kendisi
             Label(p, "Oyunun adı", 12, 6, 200, 18, 14, Dim);
@@ -408,8 +488,8 @@ namespace StartGate
         void DrawProduction()
         {
             var pr = S.Project;
-            var p = Win($"{pr.Design.Name}, {pr.Design.SizeInfo.Name}", new Vector2(0.5f, 0), new Vector2(-116, 100), 990, 174, false, Yellow, GenreIcons[(int)pr.Design.Genre]);
-            var info = Label(p.parent, "", 350, 3, 630, 34, 16, Ink, TextAnchor.MiddleRight);
+            var p = Win($"{pr.Design.Name}, {pr.Design.SizeInfo.Name}", new Vector2(0.5f, 0), new Vector2(-116, 100), 990, 174, false, Yellow, GenreIcons[(int)pr.Design.Genre], () => ShowProject(false), "remove");
+            var info = Label(p.parent, "", 350, 3, 592, 34, 16, Ink, TextAnchor.MiddleRight);
             const float left = 16, width = 768;
 
             // Yol: toplantı ve Demo Day üstte, kampanyalar açıldıkları noktada altta
@@ -606,18 +686,24 @@ namespace StartGate
                 var c = S.Candidates[i];
                 var look = game.Looks.Of(c);
                 var k = Panel(p, 12 + i * 296, 54, 284, 380, Card);
-                MakeRound(Box(k, Yellow, 0, 0, 284, 148), 8);
-                Photo(k, look, 74, 6, 136);
-                Box(k, Coal, 0, 134, 284, 34);
-                Label(k, look.name, 12, 134, 180, 34, 20, Color.white);
-                for (int st = 0; st < c.Skill; st++) Icon(k, "star", 268 - st * 22, 151, 20, Accent);
-                Icon(k, "speed", 24, 184, 24, Ink);
-                Label(k, "Hız", 42, 172, 40, 24, 16, Dim);
-                Gauge(k, 84, 177, 136, 14, Teal).fillAmount = c.Speed / 1.4f;
-                Label(k, "x" + c.Speed.ToString("0.00", Tr), 222, 172, 52, 24, 16, null, TextAnchor.MiddleRight);
-                Icon(k, wishIcons[(int)c.Wish], 24, 210, 22, Magenta);
-                Label(k, "İsteği", 42, 198, 46, 24, 16, Dim);
-                Label(k, TeamConfig.WishNames[(int)c.Wish], 86, 198, 190, 24, 17);
+                MakeRound(Box(k, Yellow, 0, 0, 284, 112), 8);
+                Photo(k, look, 92, 4, 100);
+                Box(k, Coal, 0, 98, 284, 34);
+                Label(k, $"{look.name}, {c.Age}", 12, 98, 190, 34, 20, Color.white);
+                for (int st = 0; st < c.Skill; st++) Icon(k, "star", 268 - st * 22, 115, 20, Accent);
+                Icon(k, "speed", 24, 148, 24, Ink);
+                Label(k, "Hız", 42, 136, 40, 24, 16, Dim);
+                Gauge(k, 84, 141, 136, 14, Teal).fillAmount = c.Speed / 1.4f;
+                Label(k, "x" + c.Speed.ToString("0.00", Tr), 222, 136, 52, 24, 16, null, TextAnchor.MiddleRight);
+                Icon(k, wishIcons[(int)c.Wish], 24, 174, 22, Magenta);
+                Label(k, "İsteği", 42, 162, 46, 24, 16, Dim);
+                Label(k, TeamConfig.WishNames[(int)c.Wish], 86, 162, 190, 24, 17);
+                Label(k, c.Trait, 12, 188, 260, 20, 16, Magenta);
+                var about = Label(k, c.TraitDescription, 12, 208, 262, 18, 13, Dim);
+                about.verticalOverflow = VerticalWrapMode.Truncate;     // uzun cümle tek satıra küçülerek sığsın
+                about.resizeTextForBestFit = true;
+                about.resizeTextMinSize = 9;
+                about.resizeTextMaxSize = 13;
                 for (int o = 0; o < 3; o++)
                 {
                     var offer = (Offer)o;
@@ -653,7 +739,7 @@ namespace StartGate
                 float y = 32 + (i + 1) * 58;
                 Row(p, 8, y, 684, 54);
                 Photo(p, game.Looks.Of(e), 12, y + 2, 50);
-                Label(p, $"<b>{game.Looks.Of(e).name}</b>\n<size=12><color=#4C4A56>{(e.Role == Role.Programci ? "Programcı" : "Tasarımcı")}</color></size>", 74, y, 200, 54, 15);
+                Label(p, $"<b>{game.Looks.Of(e).name}</b>\n<size=12><color=#4C4A56>{(e.Role == Role.Programci ? "Programcı" : "Tasarımcı")}, {e.Age}, {e.Trait}</color></size>", 74, y, 200, 54, 15);
                 for (int st = 0; st < e.Skill; st++) Icon(p, "star", left[1] + 10 + st * 20, y + 27, 20, Rgb(0x8A6500));
                 Label(p, "x" + e.Speed.ToString("0.00", Tr), left[2], y, 60, 54, 14);
                 Label(p, e.Wage.ToString("0.00", Tr), left[3], y, 80, 54, 14);
@@ -700,8 +786,11 @@ namespace StartGate
         static string Money(float v) => Mathf.FloorToInt(v).ToString("N0", Tr);
         static string Tint(string s, bool bad) => bad ? $"<color=#B3261E>{s}</color>" : s;
 
-        /// <summary>Başlık çubuğundan sürüklenen pencere. Dönen kutu başlığın altındaki içeriktir, h onun yüksekliği.</summary>
-        RectTransform Win(string title, Vector2 anchor, Vector2 position, float w, float h, bool closable = false, Color? color = null, string icon = "description")
+        /// <summary>
+        /// Başlık çubuğundan sürüklenen pencere. Dönen kutu başlığın altındaki içeriktir, h onun yüksekliği.
+        /// close verilirse köşedeki tuş onu çağırır, closable ise açık aracı kapatır.
+        /// </summary>
+        RectTransform Win(string title, Vector2 anchor, Vector2 position, float w, float h, bool closable = false, Color? color = null, string icon = "description", Action close = null, string closeIcon = "close")
         {
             const float head = 34;
             string key = anchor + "|" + w;                    // başlıkta oyun adı değişse de yer aynı kalır
@@ -713,7 +802,8 @@ namespace StartGate
             var grip = Head(frame, title, icon, tone, w, head, 20);
             ((RectTransform)grip).anchoredPosition = new Vector2(3, -3);
             grip.gameObject.AddComponent<WindowGrip>().Init(frame, p => moved[key] = p);
-            if (closable) Icon(Btn(grip, "", w - 38, 3, 32, 29, Red, () => Open(Window.Yok)).transform, "close", 16, 13, 20, Color.white);
+            if (closable) close = () => Open(Window.Yok);
+            if (close != null) Icon(Btn(grip, "", w - 38, 3, 32, 29, closeIcon == "close" ? Red : Coal, close).transform, closeIcon, 16, 13, 20, Color.white);
             return body;
         }
 
