@@ -1,6 +1,6 @@
 # Modeller
 
-Hepsi hazır ve Unity 6000.4.6f1'de denendi. Kaynak: `BlenderSource/`. Görüntüler: `Docs/ofis.png`, `Docs/amfi.png`, `Docs/bina.png`.
+Hepsi hazır ve Unity 6000.4.6f1'de denendi. Kaynak: `BlenderSource/`. Görüntüler: `Docs/kat.png` (bütün giriş katı), `Docs/ofis.png`, `Docs/amfi.png`, `Docs/bina.png`.
 
 ## Üç ayrı grup
 
@@ -19,13 +19,31 @@ Hepsi hazır ve Unity 6000.4.6f1'de denendi. Kaynak: `BlenderSource/`. Görünt�
 
 ## Giriş katı
 
+Sıra, StartGate videolarındaki gibi: **döner kapı → turnikeler → camlı koridor (iki yanda ofisler) → amfi**.
+
+```
+ y=13  +-------------------------------------+
+       | yosun   amfi basamakları     mor    |
+       | logo    (L biçimli)          ekran  |
+       |         kolon      jüri             |
+ y=4.2 +----------------+-----+--------------+
+       |                |  k  |   ofis 2     |
+       |   BİZİM OFİS   |  o  +--------------+
+       |     8 x 8      |  r  |   ofis 1     |
+ y=-4.2+----------------+-----+--------------+
+       | banko  kitaplar turnike  mor duvar  |
+ y=-8  +---------------- kapı ---------------+
+      x=-4.2          4.2   7.2           12.6
+```
+
 | Bölüm | Modeller |
 |---|---|
-| Ofis (8 x 8 m) | `Room`, `Desk`, `Chair`, `PC`, `MeetingTable`, `Screen`, `Whiteboard`, `CoffeeMachine`, `PhoneBooth`, `Plant` |
-| Lobi | `GroundFloor`, `RevolvingDoor`, `Reception`, `BookWall`, `YellowSofa` |
-| **Amfi (konferans, Demo Day)** | `Amphitheater`, `Sign` (yosun duvar + resmî logo), `StageScreen` (mor LED), `JuryTable` |
+| Bizim ofis (8 x 8 m) | `Room`, `Desk`, `Chair`, `PC`, `MeetingTable`, `Screen`, `Whiteboard`, `CoffeeMachine`, `PhoneBooth`, `Plant` |
+| Lobi | `RevolvingDoor`, `Turnstiles`, `Reception`, `BookWall`, `YellowSofa` |
+| Koridor ve karşı ofisler | `GroundFloor` (zemin, camlar, mor kavisli duvar), `TeamOffice` (2 adet), `RollBanner` |
+| **Amfi (konferans, Demo Day)**, 17 x 9 m | `Amphitheater`, `Sign` (yosun duvar + resmî logo), `StageScreen` (mor LED), `JuryTable` |
 
-Bütün kişi yerleri kodda hazır: `Assets/Scripts/View/OfficeSpots.cs` (`Desks`, `Meeting`, `Presenter`, `Jury`, `Audience`).
+Bütün kişi yerleri kodda hazır: `Assets/Scripts/View/OfficeSpots.cs` (`Desks`, `Meeting`, `Presenter`, `Jury`, `Audience`, kapıdan amfiye `Walk`).
 
 ## Gerçek binadan alınanlar
 
@@ -39,7 +57,7 @@ Bütün kişi yerleri kodda hazır: `Assets/Scripts/View/OfficeSpots.cs` (`Desks
 | Amfi: L biçimli ahşap basamak, turuncu oturma, siyah sehpa, kırmızı perde, mor ekran, halka ışıklı kolon | Aynı, 4 basamak |
 | Solda yuvarlak kule, sağda beyaz panelli bina, arkada gri blok | Aynı, bina görünsün diye geride |
 
-**Bilerek değiştirilen:** Gerçek teras binanın diğer cephesinde, tek açıdan görünsün diye çatıya alındı. Amfinin ofise göre yeri oyun görüşüne göre seçildi. Bina gerçeğinden biraz geniş.
+**Bilerek değiştirilen:** Oyun kamerası içeriyi görsün diye koridorun camları 1 metrede kesik, tavan yok. Koridor gerçeğinden kısa. Bizim odanın koridorun solunda olması ve mor ekranın köşede durması tahmin. Gerçek teras binanın diğer cephesinde, tek açıdan görünsün diye çatıda.
 
 Kaynaklar: [startgate.com etkinlik sayfası](https://www.startgate.com/event), [StartGate TEKMER](https://tekmer.startgate.com/tr), [Lexen Yapı proje sayfası](https://www.lexenyapi.com/projeler/startgate-plaza/).
 
