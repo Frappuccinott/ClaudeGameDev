@@ -29,6 +29,8 @@ public class HiringOffice : MonoBehaviour
 
     static void Install(Scene scene, LoadSceneMode mode)
     {
+        // GameManager olan sahnede takvim, maaş ve işe alma GameManager'dadır.
+        if (FindAnyObjectByType<StartGate.GameManager>() != null) return;
         if (FindAnyObjectByType<PointerInput>() == null || FindAnyObjectByType<HiringOffice>() != null) return;
         new GameObject("HiringOffice").AddComponent<HiringOffice>();
     }

@@ -115,11 +115,41 @@ namespace StartGate
             return root;
         }
 
-        static void Part(GameObject root, EmployeeLook look, string model, float y)
+        /// <summary>Kemikli, yürüyebilen kişi. Hareketleri PersonRig oynatır, ne yapacağına PersonBrain karar verir.</summary>
+        public static PersonRig SpawnRig(EmployeeLook look, Transform parent)
+        {
+            var root = new GameObject(look.name);
+            root.transform.SetParent(parent, false);
+            string sex = look.female ? "F_" : "M_";
+            var body = Part(root, look, $"Rig_{sex}{look.outfit}", 0f);
+            if (body == null) return null;
+            var head = FindDeep(body.transform, "Head");
+            Attach(Part(root, look, "Hair_" + sex + look.hair, 0f), head);
+            if (look.glasses) Attach(Part(root, look, $"Extra_{sex}Glasses", 0f), head);
+            if (look.headphones) Attach(Part(root, look, $"Extra_{sex}Headphones", 0f), head);
+            if (look.beard) Attach(Part(root, look, $"Extra_{sex}Beard", 0f), head);
+            var rig = root.AddComponent<PersonRig>();
+            rig.Init(body, look.female);
+            return rig;
+        }
+
+        static void Attach(GameObject part, Transform head)
+        {
+            if (part != null && head != null) part.transform.SetParent(head, true);
+        }
+
+        static Transform FindDeep(Transform t, string name)
+        {
+            if (t.name == name) return t;
+            foreach (Transform c in t) { var r = FindDeep(c, name); if (r != null) return r; }
+            return null;
+        }
+
+        static GameObject Part(GameObject root, EmployeeLook look, string model, float y)
         {
             string path = (UseQuaternius ? KitPath : Path) + model;
             var prefab = Resources.Load<GameObject>(path);
-            if (prefab == null) { Debug.LogError("Model bulunamadı: " + path); return; }
+            if (prefab == null) { Debug.LogError("Model bulunamadı: " + path); return null; }
             var go = UnityEngine.Object.Instantiate(prefab, root.transform);
             go.name = model;
             go.transform.localPosition = Vector3.up * y;
@@ -146,6 +176,7 @@ namespace StartGate
                     r.SetPropertyBlock(block, i);
                 }
             }
+            return go;
         }
 
         static string Pick(string[] a) => a[UnityEngine.Random.Range(0, a.Length)];

@@ -19,7 +19,9 @@ namespace StartGate
         const float ShellDistance = 44;          // bundan yakında dış kabuk gizli
         const float Pitch = 38, MinYaw = -75, MaxYaw = -15;
 
-        float yaw = -40, distance, wanted;
+        const float DocumentShift = 0.36f;       // Tasarım Belgesi sol yarıyı kaplarken ofis bu kadar ekran sağa kayar
+
+        float yaw = -40, distance, wanted, side;
         Vector3 focus, wantedFocus, pan;
         LayoutSpawner world;
 
@@ -72,13 +74,17 @@ namespace StartGate
             float k = 1 - Mathf.Exp(-6 * Time.unscaledDeltaTime);
             distance = Mathf.Lerp(distance, wanted, k);
             focus = Vector3.Lerp(focus, wantedFocus, k);
+            var game = GameManager.Instance;
+            bool document = game != null && game.State != null && game.State.Phase == Phase.ProjeSec && wantedFocus == OfficeFocus;
+            side = Mathf.Lerp(side, document ? DocumentShift : 0, k);
             Apply();
         }
 
         void Apply()
         {
             var rot = Quaternion.Euler(Pitch, yaw, 0);
-            transform.SetPositionAndRotation(focus + pan - rot * Vector3.forward * distance, rot);
+            float width = 2 * distance * Mathf.Tan(GetComponent<Camera>().fieldOfView * 0.5f * Mathf.Deg2Rad) * GetComponent<Camera>().aspect;
+            transform.SetPositionAndRotation(focus + pan - rot * new Vector3(side * width, 0, distance), rot);
             if (world == null) world = FindAnyObjectByType<LayoutSpawner>();
             if (world != null) world.SetShellVisible(distance > ShellDistance);
         }

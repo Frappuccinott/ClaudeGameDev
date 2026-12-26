@@ -45,6 +45,29 @@ Sıra, StartGate videolarındaki gibi: **döner kapı → turnikeler → camlı 
 
 Bütün kişi yerleri kodda hazır: `Assets/Scripts/View/OfficeSpots.cs` (`Desks`, `Meeting`, `Presenter`, `Jury`, `Audience`, kapıdan amfiye `Walk`).
 
+## Market
+
+Sahne: `Assets/Scenes/StartGate.unity`. Oyun **tek masa, plastik sandalye ve en eski bilgisayarla** başlar. İşe alınan herkese aynı başlangıç takımı bedava gelir, para kazandıkça marketten yükseltilir. Görüntüler: `Docs/market.png`, `Docs/market-seviyeler.png`.
+
+Software Inc.'teki gibi [yükseltme sırası](https://softwareinc.coredumping.com/wiki/index.php/Furniture_Modding) var. Şekiller oyunun [Steam görüntülerine](https://store.steampowered.com/app/362620/Software_Inc) bakılarak kendimiz çizildi (`BlenderSource/shop_models.py`).
+
+| Grup | Başlangıç | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Bilgisayar | Eski `OldPC` | 90'lar 100 `NinetiesPC` | Dizüstü 180 `Laptop` | Modern 280 `PC` | Holo 600 `HoloPC` |
+| Sandalye | Plastik `CheapChair` | Ofis 60 `Chair` | Ergonomik 140 `ErgoChair` | Yönetici 240 `ExecChair` | |
+| Masa | Ahşap `OldDesk` | Çalışma 120 `Desk` | Modern 260 `ModernDesk` | | |
+
+**Bütün modeller `StartGate.unity` içinde kayıtlı**, Play'e basmadan görünür. Market modelleri lobide ve karşı ofislerde de duruyor. `office_layout.json` değişince `StartGate` nesnesindeki `LayoutSpawner` menüsünden "Yerleşimi sahneye yaz" seçilip sahne kaydedilir. Kahve makinesi satın alınana kadar gizlidir.
+
+Izgaraya konanlar: Bitki 30, Işık 60, Dolap 80, Su Sebili 90, Kanepe 150, Otomat 300, Sunucu Dolabı 350, Atari Makinesi 400.
+
+- **Filtre:** üstteki sekmeler (Hepsi, Bilgisayar, Masa, Sandalye, Dekor) grubu, "Param yetenler" ise o an alınabilenleri gösterir. Yeni eşyanın sekmesi `ShopModels` içindeki gruptan gelir.
+- **Yükseltme satın alınınca** en geride kalan masaya takılır (`LayoutSpawner.Upgrade`). Yükseltilecek masa kalmadıysa kart söner.
+- **Sahne farkı:** GameManager olan sahnede (`StartGate`) `GameFlow` ve `HiringOffice` kurulmaz, takvim ve işe alma GameManager'dadır. `Office` sahnesinde eskisi gibi çalışırlar.
+- **Para** `GameManager.Instance.State` üzerinden harcanır. GameManager olmayan sahnede (`Office`) market kendi 500'üyle denenir.
+- **Yeni eşya eklemek:** `ShopModels.Items` ve `FurnitureCatalog.Items` içine aynı ad ve fiyatla birer satır.
+- Fiyatlar öneri, ekonomiyle dengelenmedi. Eşyalar şimdilik yalnız görünüm, üretim hızını değiştirmez.
+
 ## Gerçek binadan alınanlar
 
 | Gerçekte | Modelde |
@@ -75,7 +98,13 @@ Kaynaklar: [startgate.com etkinlik sayfası](https://www.startgate.com/event), [
 
 Ekipte aynı isim ve aynı saç + kıyafet ikilisi tekrar etmez (2000 rastgele ekipte denendi, tekrar 0).
 
-**Neden Quaternius Universal Base Characters değil:** Ücretsiz (CC0) ve kaliteli, ama 6 karakterin hepsi iç çamaşırlı, modern kıyafet yok, ortalama 13 bin üçgen. Yazarın giysi paketi fantastik temalı. Bizim çalışanlar 2-3 bin üçgen ve ofisle aynı stilde. Paketin gövde + saç + ten mantığını aldık.
+**Çalışanlar artık Quaternius Universal Base Characters'tan geliyor** (ücretsiz Standard sürüm, CC0, [quaternius.com](https://quaternius.com)). Parçalar `Assets/Resources/Models/People/` içinde.
+
+- Kit iç çamaşırlı geliyor. Kazak, tişört, ceket, pantolon, ayakkabı, gözlük ve kulaklığı biz ekledik, erkek gövdeyi biraz incelttik.
+- 2 gövde, 3 kıyafet, 5 saç, sakal, 5 ten, 8 saç rengi. Oturur ve ayakta poz.
+- Kişi başı yaklaşık 16-20 bin üçgen. Kemikli sürümler (`Rig_*`, `Anim_*`) yürür, oturur ve klavyede yazar.
+- İlk yaptığımız köşeli karakterler duruyor. Geri dönmek için `EmployeeFactory.UseQuaternius = false`.
+- Yeniden üretmek: `blender -b --python BlenderSource/build_quaternius_people.py -- <kit klasörü> <Models/People klasörü>`
 
 ## Yeniden üretmek
 

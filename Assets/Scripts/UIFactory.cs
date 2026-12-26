@@ -43,7 +43,7 @@ public static class UIFactory
     public static Text CreateText(Transform parent, string content, int fontSize)
     {
         var text = new GameObject("Text", typeof(Text)).GetComponent<Text>();
-        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.font = UISkin.Font;
         text.fontSize = fontSize;
         text.alignment = TextAnchor.MiddleCenter;
         text.color = Color.white;
@@ -69,6 +69,8 @@ public static class UIFactory
             EventSystem.current.SetSelectedGameObject(null);
             onClick();
         });
+        if (size != Vector2.zero) UISkin.MakeRound(rect, 6);
+        UISkin.Paint(button);
         CreateText(rect, label, 20);
         return button;
     }

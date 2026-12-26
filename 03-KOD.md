@@ -58,6 +58,21 @@ public class GameManager : MonoBehaviour
 - `F1` `CheatMoney()`, `F2` `CheatTeam()`, `F3` `SkipToEvent()`.
 - Süre yetişmezse: `GameConfig.RivalsEnabled = false`, `GameConfig.CampaignsEnabled = false`.
 
+## Oyun ekranları hazır (`Assets/Scripts/Game/`)
+
+**En kısa yol: `Assets/Scenes/StartGate.unity` sahnesini aç, Play'e bas.** Market dahil oyun baştan sona oynanıyor. `Game.unity` aynı oyunun marketsiz hâli. Kullanım tabloları artık sadece başvuru için, ekranları yeniden yazma.
+
+| Dosya | İş |
+|---|---|
+| `GameManager.cs` | Zaman, yeni oyun, `F1`/`F2`/`F3`. Boş nesneye eklenir, bina ve kamerayı kendisi kurar |
+| `OfficeView.cs` | Kişileri masaya, toplantıya, Demo Day'e yerleştirir, kamerayı çevirir |
+| `GameUI.cs` | Bütün ekranlar, kodla kurulur. Sürüklenebilir pencereler; renkler dosyanın başında tek yerde |
+| `Portraits.cs` | Çalışanın 3B modelinden yüz fotoğrafı: `Portraits.Of(look)` |
+
+Build Settings'te ilk sahne `StartGate.unity`.
+
+`GameManager` olan sahnede `HiringOffice` ve `GameFlow` kendini kurmaz: takvim, maaş ve işe alma `GameManager`'dadır. Diğer sahnelerde eskisi gibi çalışır.
+
 ## Ekip kodu hazır (`Economy/Employee.cs`, `Team/TeamLooks.cs`)
 
 Tasarımı `06-EKIP.md`'de. Kurallar `GameState` içinde, isim ve görünüş `TeamLooks` içinde. Ekrana kalan sadece kartlar.

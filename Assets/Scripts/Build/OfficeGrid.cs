@@ -1,12 +1,12 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Oda zemininin ızgarası. Odanın ortası (0, 0, 0), ölçüsü 10 x 7 metre.</summary>
+/// <summary>Oda zemininin ızgarası. Odanın ortası (0, 0, 0). LayoutSpawner olan sahnede 8 x 8, eski odada 10 x 7 metre.</summary>
 public static class OfficeGrid
 {
     public const float CellSize = 0.5f;
-    public const int CellsX = 20;
-    public const int CellsZ = 14;
+    public static int CellsX = 20;
+    public static int CellsZ = 14;
 
     const float LineHeight = 0.01f;
 

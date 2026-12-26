@@ -115,7 +115,7 @@ Meslek seç -> 3 aday gelir -> karşılaştır -> teklif ver -> kabul / karşı 
 | Cömert | %115 | Kesin kabul | 85 |
 
 5. **Karşı teklif:** "1.10 olursa gelirim." Kabul et ya da vazgeç, ikinci tur yok. Ret gelirse kart kapanır, 300 kesilmez.
-6. **Katılma:** 300 kesilir. **Bugün** kişi doğrudan boş masada belirir. **Sonra** döner kapıdan yürüyüp masasına oturur.
+6. **Katılma:** 300 kesilir. Kişi kapıdan girer, koridordan yürür, boş masasına oturur ([Kişilerin davranışı](#kişilerin-davranışı)).
 
 İşe alma ekranı `ProjeSec`'te açılır. Üretim sırasında da açılırsa zaman durmalı, yoksa oyuncu kart okurken maaş işler.
 
@@ -268,6 +268,34 @@ Fark en fazla 263. Oyunun 7 puandaki geliri 8700 (pazar çarpanı hariç).
 - Oyun yaklaşık 5 proje sürdüğü için ayrılma seyrek (zammı hep reddeden dikkatli oyuncuda, baştan sona 5 oynayışta 1 kişi).
 - Bu bot `01` ve `05`'teki denemelerin botu değil. Sayıları o tablolarla değil, kendi içinde karşılaştırın. Gerçek oyuncuyla denenmedi.
 
+## Kişilerin davranışı
+
+Yürüme serbest gezinti değil: herkesin bir **yeri** ve bir **işi** var, aşama değişince yeni yerine yürür.
+
+| Ne zaman | Kim | Ne yapar |
+|---|---|---|
+| İşe alındı | Yeni kişi | Kapı → turnike → koridor → ofis kapısı → kendi masası, oturur. Birden çok kişi 1.2 sn arayla girer |
+| Proje seçimi | Herkes | Masada oturur, arada konuşur, daha sık mola verir |
+| Üretim | Herkes | Klavyede yazar, 8-20 saniyede bir arkasına yaslanıp düşünür |
+| Üretim, kısa mola | Tek kişi | Kahve makinesine (yoksa tahtaya) yürür, 3-6 sn durur, döner. Enerji 45 altındaysa daha sık |
+| Toplantı başladı | Herkes | Sırayla kalkar, toplantı masasına yürür, oturur, dönüşümlü konuşur |
+| Kart seçildi | Herkes | Masasına döner, yazmaya başlar |
+| Demo Day | Herkes | Kurucu sahnede konuşur, ekip amfide, jüri masada (kısa geçiş, yürüme yok) |
+| Ayrıldı | O kişi | Masasından kalkar, kapıdan çıkar, kaybolur |
+
+- Davranış sadece görüntüdür. Üretim, maaş ve enerji yürümeyi **beklemez**, denge değişmez.
+- Aynı anda en fazla bir kişi molada, ofis boş görünmesin.
+- **Hareketler:** bekleme, ayakta konuşma, yürüme, oturma, oturarak konuşma, yazma. Yazma bizim, diğerleri Quaternius Universal Animation Library (CC0).
+
+| Dosya | İş |
+|---|---|
+| `Characters/PersonRig.cs` | Animasyonları yumuşak geçişle oynatır |
+| `Characters/PersonBrain.cs` | Kişinin kararı ve yürümesi. `OfficePaths`: ofisin yürüyüş noktaları |
+| `Game/OfficeView.cs` | Aşamaya göre herkesi yerine gönderir |
+| `BlenderSource/build_rigged_people.py` | `Rig_*.fbx` ve `Anim_*.fbx` dosyalarını üretir |
+
+Bilinen sınır: yollar elle konmuş noktalardan geçer. İnşaat modunda koridora eşya konursa kişi içinden geçer.
+
 ## Bugün
 
 15:35'e kadar yetişecek en küçük hâl. Görev 4'ün **sadece işe alma maddesinin** yerine geçer. Boyut kilitleri, kazanma/kaybetme, Tekrar ve F1-F3 aynen kalır. Her adımın sonunda oyun çalışır, süre bitince dur.
@@ -285,7 +313,7 @@ Kartta yüz çizmek zorunlu değil, isim ve gömlek rengi yeter.
 
 ## Sonra
 
-1. Yürüyerek gelme (kapı noktası ve yürüme animasyonu gerekir)
+1. Kahve içme, tahtaya yazma gibi özel hareketler
 2. Özellikler ve ekip uyumu
 3. Sanatçı ve Testçi, sonra diğer meslekler
 4. Arama bütçesi: 0 / 50 / 150 → 3 / 4 / 5 aday, ★3 ihtimali %15 / %20 / %30
@@ -481,7 +509,7 @@ public List<(Employee e, EmployeeLook look)> RollCandidates(Role role)
 | 2. Üretim | Programcı 2, Tasarımcı 2 | ★ ve morale göre: 1.6 / 2 / 2.5 |
 | 2. Fazla kadro | Her fazla kişi yarı hızda | Aynı, ama en yavaşlar fazla sayılır |
 | 2. Enerji | Tek ihtiyaç enerji | Enerji ekibin, moral kişinin |
-| 3. Toplantı | "yürüme yok" | Bugün doğru. İşe alımda yürüme sonra |
+| 3. Toplantı | "yürüme yok" | Artık yürünüyor: ekip masadan toplantıya, karttan sonra geri |
 | 5. Büyüme | Kişi başı saniyede 1 maaş | Kişiye göre, ortalama yaklaşık 1 |
 | 5. Büyüme | "İşten çıkarma yok" | Aynı, ama çalışan kendisi ayrılabilir |
 | 5. Büyüme | Sıradaki masa | İlk **boş** masa (ayrılan olabilir) |

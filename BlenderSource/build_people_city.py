@@ -255,6 +255,7 @@ def lamp():
 
 
 exec(compile(open(os.path.join(_here, "startgate_building.py"), encoding="utf-8").read(), "startgate_building.py", "exec"), globals())
+exec(compile(open(os.path.join(_here, "shop_models.py"), encoding="utf-8").read(), "shop_models.py", "exec"), globals())
 OFFICE = dict(BUILD)
 
 SHIRTS = {"Kurucu": ("F2C230", "E0A81E"), "Programci": ("3F7FD0", "2F62AE", "55A0DD"), "Tasarimci": ("E667A8", "C94A8B", "F08CBE")}
