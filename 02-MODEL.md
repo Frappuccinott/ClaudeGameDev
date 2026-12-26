@@ -1,77 +1,82 @@
-# Modeller ve oda
+# Modeller
 
-Kod bu isimlere, ölçülere ve pivotlara göre yazılıyor. Değişecekse önce Emin'e haber verin.
+Hepsi hazır ve Unity 6000.4.6f1'de denendi. Kaynak: `BlenderSource/`. Görüntüler: `Docs/kat.png` (bütün giriş katı), `Docs/ofis.png`, `Docs/amfi.png`, `Docs/bina.png`.
+
+## Üç ayrı grup
+
+| Grup | Klasör (`Assets/Resources/`) | Yerleşim |
+|---|---|---|
+| **Giriş katı** (ofis, lobi, amfi) | `Models/` | `office_layout.json` |
+| **Bina kabuğu ve sokak** | `Models/City/` | `city_layout.json` |
+| **Çalışanlar** | `Models/Characters/` | Kod üretir (`EmployeeFactory`) |
+
+**Giriş kattayız**, zemin y = 0, sokak y = -0.22. Üst katlar tek modeldir (`BuildingShell`): uzaktan bina kapalı görünür, yakınlaşınca `OfficeCamera` kabuğu gizler.
 
 ## Kurallar
 
-- Birim metre, export öncesi scale/rotation uygulanmış
-- Pivot: tabanın ortası, en alt noktada
-- Her nesne ayrı **FBX**, dosya adı = nesne adı
-- Düz renk materyal, low poly, doku yok
-- Ön yüz Blender'da -Y. Unity'deki yönü ilk `Desk` export'uyla doğrulanacak
+- Unity'de dönüş 0, ölçek 1, pivot tabanda. Ön taraf **+Z**.
+- Renkler FBX malzemesinde. Koddan sadece `Shirt`, `SG_Jacket`, `SG_Skin`, `SG_Hair`, `SG_Pants`, `SG_CarPaint` değişir.
 
-## Model listesi (yapım sırası)
+## Giriş katı
 
-| # | Ad | G x D x Y (m) | Adet | Oyundaki işi |
-|---|---|---|---|---|
-| 1 | `Desk` | 1.4 x 0.7 x 0.75 | 6 | Çalışma yeri, test export'u |
-| 2 | `Room` | 10 x 7 x 3 | 1 | Zemin + arka duvar + sol duvar. Ön, sağ ve tavan açık |
-| 3 | `Chair` | 0.6 x 0.6 x 1.0 | 12 | 6 masada, 6 toplantıda |
-| 4 | `PC` | 0.6 x 0.3 x 0.5 | 6 | Monitör + klavye tek parça, masa üstüne konur |
-| 5 | `Employee` | 0.5 x 0.6 x 1.3 | 6 | Oturur poz, rig yok, tişört materyali `Shirt` |
-| 6 | `MeetingTable` | 1.1 x 2.4 x 0.75 | 1 | Toplantı ve Demo Day |
-| 7 | `Screen` | 1.8 x 0.1 x 1.0 | 1 | Demo Day ekranı, duvarda |
-| 8 | `CoffeeMachine` | 0.6 x 0.5 x 1.4 | 1 | Dolabıyla tek parça, satın alınınca görünür |
-| 9 | `Sign` | 2.0 x 0.1 x 0.5 | 1 | StartGate tabelası |
-| 10 | `Plant`, `Sofa`, `Whiteboard` | serbest | 1'er | Sadece dekor |
-
-- **Olmazsa olmaz:** 1-7. **Kesilebilir:** sondan başa 10, 9, 8.
-- Masa, sandalye, bilgisayar ve kahve makinesi hazır kütüphaneden de alınabilir. Vakti oda ve tabelaya ayırın, StartGate'i tanıtan onlar.
-- `Shirt` rengi: kurucu sarı, programcı mavi, tasarımcı pembe.
-
-## Referans oyunlarda ofisi ofis yapan şeyler
-
-Startup Company incelemesinde sayılan eşyalar: masa, kanepe, bitki, kahve/atıştırmalık makinesi, beyaz tahta. Listemiz buna toplantı masası ve ekranı ekliyor. Modeller sıfırdan yapılacak, referans oyunların modelleri kopyalanmayacak.
-
-## Oda planı (üstten, Unity koordinatı)
-
-Odanın ortası (0, 0, 0). Arka duvar z = +3.5, sol duvar x = -5.
+Sıra, StartGate videolarındaki gibi: **döner kapı → turnikeler → camlı koridor (iki yanda ofisler) → amfi**.
 
 ```
-              arka duvar (z = +3.5)
-   +--------------------------------------------+
-   | [Kahve]      (Sign)              [Screen]  |
- s |                                            |
- o |  [4]     [5]     [6]            o +---+ o  |
- l |                                 o |TOP| o  |
-   |                                 o +---+ o  |
-   |  [1]     [2]     [3]                       |
-   +--------------------------------------------+
-      ÜRETİM ALANI              TOPLANTI / DEMO DAY
-                                  kamera: sağ ön üst
+ y=13  +-------------------------------------+
+       | yosun   amfi basamakları     mor    |
+       | logo    (L biçimli)          ekran  |
+       |         kolon      jüri             |
+ y=4.2 +----------------+-----+--------------+
+       |                |  k  |   ofis 2     |
+       |   BİZİM OFİS   |  o  +--------------+
+       |     8 x 8      |  r  |   ofis 1     |
+ y=-4.2+----------------+-----+--------------+
+       | banko  kitaplar turnike  mor duvar  |
+ y=-8  +---------------- kapı ---------------+
+      x=-4.2          4.2   7.2           12.6
 ```
 
-| Nesne | x | y | z |
-|---|---|---|---|
-| Masa 1, 2, 3 | -3, -1, 1 | 0 | -1 |
-| Masa 4, 5, 6 | -3, -1, 1 | 0 | 1.5 |
-| Sandalye + çalışan | masayla aynı | 0 | masa z - 0.7 |
-| `PC` | masayla aynı | 0.75 | masayla aynı |
-| `MeetingTable` | 3.3 | 0 | 0.5 |
-| Toplantı sandalyeleri | 2.4 ve 4.2 | 0 | -0.3, 0.5, 1.3 |
-| `Screen` | 3.3 | 1.2 | 3.4 |
-| `CoffeeMachine` | -4.5 | 0 | 3.1 |
-| `Sign` | -1 | 2.2 | 3.4 |
+| Bölüm | Modeller |
+|---|---|
+| Bizim ofis (8 x 8 m) | `Room`, `Desk`, `Chair`, `PC`, `MeetingTable`, `Screen`, `Whiteboard`, `CoffeeMachine`, `PhoneBooth`, `Plant` |
+| Lobi | `RevolvingDoor`, `Turnstiles`, `Reception`, `BookWall`, `YellowSofa` |
+| Koridor ve karşı ofisler | `GroundFloor` (zemin, camlar, mor kavisli duvar), `TeamOffice` (2 adet), `RollBanner` |
+| **Amfi (konferans, Demo Day)**, 17 x 9 m | `Amphitheater`, `Sign` (yosun duvar + resmî logo), `StageScreen` (mor LED), `JuryTable` |
 
-- Masa 1 kurucunun. Yeni gelenler 2'den 6'ya oturur.
-- Çalışanlar arka duvara bakar, monitör ekranları kameraya döner.
-- Demo Day'de kurucu `Screen` önünde, (3.3, 0, 2.5) noktasında, sandalyesiyle birlikte. Ayakta poz yapılmayacak.
+Bütün kişi yerleri kodda hazır: `Assets/Scripts/View/OfficeSpots.cs` (`Desks`, `Meeting`, `Presenter`, `Jury`, `Audience`, kapıdan amfiye `Walk`).
 
-## Fotoğraflar gelince (Mustafa + Claude)
+## Gerçek binadan alınanlar
 
-1. Fotoğrafları sohbete at: genel görünüm, duvarlar, tabela, ayırt edici eşya.
-2. Blender'ı aç, MCP eklentisini bağla.
-3. Oda oranı ve renkler fotoğraftan alınır, 14:10'da ölçüler sabitlenir. 10 x 7 şu an tahmin.
-4. Claude sırayla modeller, her nesneden sonra ekran görüntüsüyle onay alınır.
+| Gerçekte | Modelde |
+|---|---|
+| Koyu gri panel çerçeve içinde dev cam cephe | 12 x 6 bölmeli, gökyüzü yansımalı cam, biri açık kanat |
+| Döner kapı, aşağı daralan koyu saçak, beyaz logo | Aynı |
+| Çatıda mor vurgulu beyaz üç boyutlu STARTGATE harfleri | Aynı |
+| Camdan görünen beyaz banko, renkli dev kitaplar, sarı koltuk | Aynı, içeride de var |
+| 216 m² teras: cam korkuluk, ahşap masa, koyu şemsiye, ikinci tabela | Çatıda |
+| Amfi: L biçimli ahşap basamak, turuncu oturma, siyah sehpa, kırmızı perde, mor ekran, halka ışıklı kolon | Aynı, 4 basamak |
+| Solda yuvarlak kule, sağda beyaz panelli bina, arkada gri blok | Aynı, bina görünsün diye geride |
 
-Hedef birebir kopya değil, "burası StartGate" dedirten oda.
+**Bilerek değiştirilen:** Oyun kamerası içeriyi görsün diye koridorun camları 1 metrede kesik, tavan yok. Koridor gerçeğinden kısa. Bizim odanın koridorun solunda olması ve mor ekranın köşede durması tahmin. Gerçek teras binanın diğer cephesinde, tek açıdan görünsün diye çatıda.
+
+Kaynaklar: [startgate.com etkinlik sayfası](https://www.startgate.com/event), [StartGate TEKMER](https://tekmer.startgate.com/tr), [Lexen Yapı proje sayfası](https://www.lexenyapi.com/projeler/startgate-plaza/).
+
+## Çalışanlar: rastgele görünüş
+
+**Kural:** renk tonu rolü anlatır (sarı kurucu, mavi programcı, pembe tasarımcı), geri kalan her şey kişiyi anlatır.
+
+| Parça | Seçenek |
+|---|---|
+| Gövde | 2 beden x 3 kıyafet (kapüşonlu, tişört, ceket), oturur ve ayakta |
+| Saç | 9 model (her beden için 5), 8 renk |
+| Ten | 5 ton |
+| Aksesuar | Gözlük, kulaklık, sakal |
+| Pantolon | 4 renk |
+
+Ekipte aynı isim ve aynı saç + kıyafet ikilisi tekrar etmez (2000 rastgele ekipte denendi, tekrar 0).
+
+**Neden Quaternius Universal Base Characters değil:** Ücretsiz (CC0) ve kaliteli, ama 6 karakterin hepsi iç çamaşırlı, modern kıyafet yok, ortalama 13 bin üçgen. Yazarın giysi paketi fantastik temalı. Bizim çalışanlar 2-3 bin üçgen ve ofisle aynı stilde. Paketin gövde + saç + ten mantığını aldık.
+
+## Yeniden üretmek
+
+Blender'da `BlenderSource/build_people_city.py` çalıştırılır, sonra `build_all()` ve `export_all(".../Assets/Resources/Models")`.
