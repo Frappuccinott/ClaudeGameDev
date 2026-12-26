@@ -133,7 +133,7 @@ namespace StartGate
         void Update()
         {
             moneyText.text = Money(S.Money);
-            wageText.text = $"-{S.WagePerDay.ToString("0.0", Tr)} / gün";
+            wageText.text = S.WagePerDay > 0 ? $"-{S.WagePerDay.ToString("0.0", Tr)} / gün" : "maaş yok";
             dateText.text = S.Date.ToString("d MMMM yyyy", Tr);
             fameText.text = $"{S.Fame:0}";
             teamText.text = $"{S.TeamSize}/{GameConfig.MaxTeam}";
@@ -528,7 +528,7 @@ namespace StartGate
             }
             if (juryShown < 3) { Label(p, "Jüri puanlıyor...", 0, 90, 820, 26, 14, Dim, TextAnchor.MiddleCenter); return; }
 
-            Label(p, $"Puan <b>{pr.Score.ToString("0.0", Tr)}</b>, hype {pr.Hype:0}. Ne zaman çıkaralım?", 0, 90, 820, 28, 17, null, TextAnchor.MiddleCenter);
+            Label(p, $"Puan <b>{pr.Score.ToString("0.0", Tr)}</b>, ilgi {pr.Hype:0}. Ne zaman çıkaralım?", 0, 90, 820, 28, 17, null, TextAnchor.MiddleCenter);
             string[] names = { "Hemen çıkar", "Söz verilen gün", "Ertele" };
             for (int i = 0; i < 3; i++)
             {

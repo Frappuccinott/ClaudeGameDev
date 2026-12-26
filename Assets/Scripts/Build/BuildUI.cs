@@ -73,7 +73,7 @@ public class BuildUI : MonoBehaviour
         moneyText = CreateText(moneyBox, "", 22);
         moneyBox.gameObject.SetActive(!inGame);
 
-        Button market = CreateButton("MarketButton", root, "Market", HighlightColor, new Vector2(1f, 0f),
+        Button market = CreateButton("MarketButton", root, "Market", inGame ? RowColor : HighlightColor, new Vector2(1f, 0f),
             inGame ? new Vector2(-8f, 5f) : new Vector2(-20f, 20f), new Vector2(170f, inGame ? 30f : 56f), OpenMarket);
         SetLabel(market, inGame ? 13 : 20, InkColor);
         if (inGame)
