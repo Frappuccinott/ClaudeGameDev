@@ -69,6 +69,23 @@ namespace StartGate
             design = GameConfig.WorkPerSecond * Effective(designers, RecommendedDesigners);
         }
 
+        /// <summary>Aynı hesap kişilerle: beceri ve moral hızı değiştirir, en yavaşlar fazla kadro sayılır.</summary>
+        public void Output(List<Employee> team, out float code, out float design)
+        {
+            code = GameConfig.WorkPerSecond * Effective(team, Role.Programci, RecommendedProgrammers);
+            design = GameConfig.WorkPerSecond * Effective(team, Role.Tasarimci, RecommendedDesigners);
+        }
+
+        static float Effective(List<Employee> team, Role role, int recommended)
+        {
+            var speeds = new List<float>();
+            foreach (var e in team) if (e.Role == role) speeds.Add(e.Speed);
+            speeds.Sort((a, b) => b.CompareTo(a));
+            float sum = 0;
+            for (int i = 0; i < speeds.Count; i++) sum += i < recommended ? speeds[i] : speeds[i] * GameConfig.OverstaffRate;
+            return sum;
+        }
+
         static float Effective(int have, int recommended) =>
             Math.Min(have, recommended) + GameConfig.OverstaffRate * Math.Max(0, have - recommended);
 

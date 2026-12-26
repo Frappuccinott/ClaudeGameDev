@@ -24,6 +24,7 @@ namespace StartGate
         public float Required, Code, Art, Hype, PromisedDay, Score;
         public float[] Jury;            // karışık sırada üç puan
         public int MeetingsDone;
+        public bool TookBreak;
         public readonly bool[] Campaigns = new bool[GameConfig.Campaigns.Length];
 
         public float Progress => Math.Min(1, (Code + Art) / Required);
@@ -53,8 +54,10 @@ namespace StartGate
         public float Energy { get; private set; } = GameConfig.MaxEnergy;
         public float Day { get; private set; }
         public float Fame { get; private set; }
-        public int Programmers { get; private set; }
-        public int Designers { get; private set; }
+        public readonly List<Employee> Team = new List<Employee>();         // kurucu hariç
+        public List<Employee> Candidates => lists[(int)candidateRole];      // işe alma ekranındaki kartlar
+        public int Programmers => Count(Role.Programci);
+        public int Designers => Count(Role.Tasarimci);
         public bool HasCoffee { get; private set; }
         public int GamesReleased { get; private set; }
         public Genre? LastGenre { get; private set; }
@@ -65,6 +68,7 @@ namespace StartGate
 
         public event Action<Phase> PhaseChanged;
         public event Action<string> News;   // StartGate Postası
+        public event Action<Employee> Joined;   // yeni kişi: masasında belirsin
 
         readonly Random random;
         float lastScore;
@@ -76,8 +80,8 @@ namespace StartGate
             Market.RivalReleased += g => News?.Invoke($"{g.Company} yeni {GameConfig.Of(g.Genre).Name} oyununu çıkardı: {g.Score:0.0}");
         }
 
-        public int TeamSize => 1 + Programmers + Designers;
-        public float WagePerDay => (Programmers + Designers) * GameConfig.WagePerDay;
+        public int TeamSize => 1 + Team.Count;
+        public float WagePerDay { get { float sum = 0; foreach (var e in Team) sum += e.Wage; return sum; } }
         public DateTime Date => new DateTime(2027, 1, 1).AddDays(Math.Floor(Day));
         bool Over => Phase == Phase.Kazandi || Phase == Phase.Batti;
 
@@ -94,15 +98,137 @@ namespace StartGate
         public void Refund(float amount) { if (amount > 0) Money += amount; }
 
         public bool CanHire => !Over && TeamSize < GameConfig.MaxTeam && Money >= GameConfig.HireCost;
-        public bool HireProgrammer() { if (!CanHire) return false; Money -= GameConfig.HireCost; Programmers++; return true; }
-        public bool HireDesigner() { if (!CanHire) return false; Money -= GameConfig.HireCost; Designers++; return true; }
+        // Kart ekranı yetişmezse: iki düğme, ortalama bir çalışan (2 yıldız, maaş 1)
+        public bool HireProgrammer() => HireAverage(Role.Programci);
+        public bool HireDesigner() => HireAverage(Role.Tasarimci);
         public bool BuyCoffee() { if (HasCoffee || !TrySpend(GameConfig.CoffeeCost)) return false; return HasCoffee = true; }
+
+        // ---- İşe alma (06-EKIP.md) ----
+
+        // Her mesleğin listesi ayrı durur. İşe alımdan ve her oyundan sonra ikisi de ücretsiz yenilenir
+        readonly List<Employee>[] lists = { new List<Employee>(), new List<Employee>(), new List<Employee>() };
+        readonly bool[] listed = new bool[3];
+        Role candidateRole;
+
+        void ExpireCandidates() { foreach (var l in lists) l.Clear(); Array.Clear(listed, 0, listed.Length); }
+
+        /// <summary>İşe alma ekranı açılınca ya da meslek değişince çağrılır. Kapatıp açmak listeyi değiştirmez.</summary>
+        public void OpenHiring(Role role)
+        {
+            if (Over || role == Role.Kurucu) return;
+            candidateRole = role;
+            if (!listed[(int)role]) RollCandidates();
+        }
+
+        /// <summary>Yenile düğmesi, 50.</summary>
+        public bool RerollCandidates()
+        {
+            if (candidateRole == Role.Kurucu || !TrySpend(TeamConfig.RerollCost)) return false;
+            RollCandidates();
+            return true;
+        }
+
+        /// <summary>
+        /// Kabul: ekibe katıldı. KarsiTeklif: istediği maaşta ısrar ediyor, kart kalır. Ret: kart listeden çıkar.
+        /// </summary>
+        public OfferReply MakeOffer(Employee c, Offer offer)
+        {
+            if (!CanHire || !Candidates.Contains(c)) return OfferReply.Olmaz;
+            if (offer == Offer.Dusuk)
+            {
+                if (c.InsistsOnWage) return OfferReply.KarsiTeklif;
+                double x = random.NextDouble();
+                if (x >= TeamConfig.LowAccept + TeamConfig.LowCounter) { Candidates.Remove(c); return OfferReply.Ret; }
+                if (x >= TeamConfig.LowAccept) { c.InsistsOnWage = true; return OfferReply.KarsiTeklif; }
+            }
+            Money -= GameConfig.HireCost;
+            c.Wage = c.WageFor(offer);
+            c.Morale = TeamConfig.OfferMorale[(int)offer];
+            ExpireCandidates();
+            Join(c);
+            return OfferReply.Kabul;
+        }
+
+        void RollCandidates()
+        {
+            listed[(int)candidateRole] = true;
+            Candidates.Clear();
+            for (int i = 0; i < TeamConfig.Candidates; i++)
+            {
+                var c = TeamConfig.Roll(candidateRole, Team.Count, Team.Count == 0 && i == 0, random);
+                c.Id = nextId++;
+                Candidates.Add(c);
+            }
+        }
+
+        bool HireAverage(Role role)
+        {
+            if (!CanHire) return false;
+            Money -= GameConfig.HireCost;
+            JoinAverage(role);
+            return true;
+        }
+
+        void JoinAverage(Role role) => Join(new Employee { Id = nextId++, Role = role, Wish = (Wish)(nextId % TeamConfig.WishNames.Length) });
+
+        void Join(Employee e)
+        {
+            e.Desk = 1;
+            while (Team.Exists(t => t.Desk == e.Desk)) e.Desk++;    // ilk boş masa
+            Team.Add(e);
+            Joined?.Invoke(e);
+        }
+
+        int nextId = 1; // 0 kurucu
+        int Count(Role role) { int n = 0; foreach (var e in Team) if (e.Role == role) n++; return n; }
+
+        // ---- Zam, moral, ayrılma. Ekranı yapılmazsa hiçbiri çağrılmaz, ekip olduğu gibi kalır ----
+
+        bool reviewed;
+
+        /// <summary>Sonuç ekranında, Continue'dan önce bir kez. Moralleri günceller, zam isteyeni döner (yoksa null).</summary>
+        public Employee ReviewTeam()
+        {
+            if (Phase != Phase.Sonuc || reviewed) return null;
+            reviewed = true;
+            Employee asking = null;
+            foreach (var e in Team)
+            {
+                e.Games++;
+                e.GamesSinceRaise++;
+                if (lastScore >= TeamConfig.GoodGameFrom) e.AddMorale(TeamConfig.GoodGame);
+                else if (lastScore < TeamConfig.BadGameBelow) e.AddMorale(TeamConfig.BadGame);
+
+                bool met = e.Wish == Wish.Kahve ? HasCoffee : e.Wish == Wish.Mola ? Project.TookBreak : lastScore >= TeamConfig.GoodGameFrom;
+                if (!e.WishDone && met) { e.WishDone = true; e.AddMorale(TeamConfig.WishMet); }
+                else if (!e.WishDone && e.Games > TeamConfig.WishPatience) e.AddMorale(TeamConfig.WishMissed);
+
+                if (e.WantsRaise && (asking == null || e.GamesSinceRaise > asking.GamesSinceRaise)) asking = e;
+            }
+            return asking;
+        }
+
+        public void AnswerRaise(Employee e, bool yes)
+        {
+            if (!Team.Contains(e) || !e.WantsRaise) return;
+            if (yes) { e.Wage += e.RaiseAsk; e.GamesSinceRaise = 0; }
+            e.AddMorale(yes ? TeamConfig.RaiseYes : TeamConfig.RaiseNo);
+        }
+
+        /// <summary>Zam cevabından sonra. Morali çok düşenler ayrılır, dönenler sahneden kaldırılır.</summary>
+        public List<Employee> RemoveLeavers()
+        {
+            var gone = Team.FindAll(e => e.WillLeave);
+            Team.RemoveAll(e => e.WillLeave);
+            foreach (var e in gone) News?.Invoke($"{e.Name} ekipten ayrıldı");
+            return gone;
+        }
 
         // ---- 1. Tasarım Belgesi ----
 
         public DesignPreview Preview(GameDesign d)
         {
-            d.Output(Programmers, Designers, out float code, out float art);
+            d.Output(Team, out float code, out float art);
             code += GameConfig.WorkPerSecond / 2; art += GameConfig.WorkPerSecond / 2; // kurucu Karma
             float days = DaysFor(d.RequiredPoints, code + art);
             float score = d.BaseScore(code / (code + art), LastGenre);
@@ -162,7 +288,7 @@ namespace StartGate
         void Produce(float dt)
         {
             var p = Project;
-            p.Design.Output(Programmers, Designers, out float code, out float art);
+            p.Design.Output(Team, out float code, out float art);
             float half = GameConfig.WorkPerSecond / 2;
             code += Focus == Focus.Kod ? 2 * half : Focus == Focus.Karma ? half : 0;
             art += Focus == Focus.Tasarim ? 2 * half : Focus == Focus.Karma ? half : 0;
@@ -197,7 +323,7 @@ namespace StartGate
             float sprint = GameConfig.SprintRate * Project.Required;
             if (card == MeetingCard.TeknikSprint) Project.Code += sprint;
             else if (card == MeetingCard.TasarimSprinti) Project.Art += sprint;
-            else AddEnergy(GameConfig.BreakEnergy);
+            else { AddEnergy(GameConfig.BreakEnergy); Project.TookBreak = true; }
             Go(Phase.Uretim);
         }
 
@@ -209,7 +335,7 @@ namespace StartGate
             get
             {
                 if (Phase != Phase.Uretim && Phase != Phase.Toplanti) return Money;
-                Project.Design.Output(Programmers, Designers, out float code, out float art);
+                Project.Design.Output(Team, out float code, out float art);
                 return Money - WagePerDay * DaysFor(Project.Required - Project.Code - Project.Art, code + art + GameConfig.WorkPerSecond);
             }
         }
@@ -296,6 +422,8 @@ namespace StartGate
             lastScore = p.Score;
             GamesReleased++;
             LastRelease = r;
+            ExpireCandidates();
+            reviewed = false;
             News?.Invoke($"{p.Design.Name} çıktı: {p.Score:0.0}, {r.Copies:N0} kopya");
             Go(Phase.Sonuc);
             return true;
@@ -346,7 +474,7 @@ namespace StartGate
 
         public void CheatTeam()                                                     // F2
         {
-            while (!Over && TeamSize < GameConfig.MaxTeam) { if (Programmers <= Designers) Programmers++; else Designers++; }
+            while (!Over && TeamSize < GameConfig.MaxTeam) JoinAverage(Programmers <= Designers ? Role.Programci : Role.Tasarimci);
         }
 
         public void SkipToEvent() { while (Phase == Phase.Uretim) Tick(0.5f); }     // F3

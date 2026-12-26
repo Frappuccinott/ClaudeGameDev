@@ -46,7 +46,9 @@ Sonraki her görev için: "Görev N'i yap, derlendiğini doğrula ve dur."
 
 ## Görev 4: Ekip ve bitiş (15:10)
 
-- [ ] Programcı / Tasarımcı alma: rastgele isim ve görünüş (`EmployeeFactory`), masaya oturma, maaş
+- [x] Rastgele aday, maaş, teklif, zam ve ayrılma hesabı hazır, kullanımı `03-KOD.md`'de
+- [ ] İşe alma ekranı: 3 kart, "İşe al", boş masaya oturma
+- [ ] Vakit kalırsa: Düşük / Cömert teklif, sonra zam penceresi
 - [ ] Boyut kilitleri (ekip sayısı ve para)
 - [ ] Kazanma, kaybetme, Tekrar
 - [ ] `F1`, `F2`, `F3` tuşları

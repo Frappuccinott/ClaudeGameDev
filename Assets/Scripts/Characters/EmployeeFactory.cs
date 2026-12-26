@@ -26,7 +26,11 @@ namespace StartGate
     /// </summary>
     public static class EmployeeFactory
     {
-        const string Path = "Models/Characters/";
+        /// <summary>true: Quaternius karakterleri (CC0). false: ilk yaptığımız köşeli karakterler. Oyun başlamadan seçilir.</summary>
+        public static bool UseQuaternius = true;
+
+        const string Path = "Models/Characters/", KitPath = "Models/People/";
+        const float SitDrop = -0.42f;        // build_quaternius_people.py içindeki SIT_DROP ile aynı
         const float StandHeadOffset = 0.36f; // build_people_city.py içindeki STAND ile aynı
 
         static readonly string[] MaleNames = { "Emre", "Mert", "Can", "Kerem", "Ozan", "Deniz", "Burak", "Arda", "Barış", "Tolga", "Kaan", "Onur", "Umut", "Selim", "Yiğit" };
@@ -36,6 +40,8 @@ namespace StartGate
         static readonly string[] Outfits = { "Hoodie", "Tee", "Blazer" };
         static readonly string[] MaleHair = { "Spiky", "SidePart", "Buzz", "Curly", "Afro" };
         static readonly string[] FemaleHair = { "Long", "Bob", "Bun", "Ponytail", "Afro" };
+        static readonly string[] KitMaleHair = { "SimpleParted", "SimpleParted", "Buzzed", "Buns" }; // iki kez yazılan daha sık çıkar
+        static readonly string[] KitFemaleHair = { "Long", "Long", "Buns", "SimpleParted", "BuzzedFemale" };
 
         // Renk tonu rolü anlatır: sarı kurucu, mavi programcı, pembe tasarımcı
         static readonly string[][] Shirts =
@@ -73,7 +79,7 @@ namespace StartGate
                 role = role,
                 female = f,
                 outfit = Outfits[UnityEngine.Random.Range(0, role == Role.Kurucu ? 2 : 3)], // kurucunun sarısı ceketle kapanmasın
-                hair = Pick(f ? FemaleHair : MaleHair),
+                hair = UseQuaternius ? Pick(f ? KitFemaleHair : KitMaleHair) : Pick(f ? FemaleHair : MaleHair),
                 glasses = UnityEngine.Random.value < 0.4f,
                 headphones = UnityEngine.Random.value < 0.35f,
                 beard = !f && UnityEngine.Random.value < 0.35f,
@@ -89,6 +95,17 @@ namespace StartGate
         {
             var root = new GameObject(look.name);
             root.transform.SetParent(parent, false);
+            if (UseQuaternius)
+            {
+                string sex = look.female ? "F_" : "M_";
+                float drop = pose == BodyPose.Sit ? SitDrop : 0f;
+                Part(root, look, $"Body_{sex}{look.outfit}_{pose}", 0f);
+                Part(root, look, "Hair_" + sex + look.hair, drop);
+                if (look.glasses) Part(root, look, $"Extra_{sex}Glasses", drop);
+                if (look.headphones) Part(root, look, $"Extra_{sex}Headphones", drop);
+                if (look.beard) Part(root, look, $"Extra_{sex}Beard", drop);
+                return root;
+            }
             float head = pose == BodyPose.Stand ? StandHeadOffset : 0f;
             Part(root, look, $"Body_{(look.female ? "F" : "M")}_{look.outfit}_{pose}", 0f);
             Part(root, look, "Hair_" + look.hair, head);
@@ -100,8 +117,9 @@ namespace StartGate
 
         static void Part(GameObject root, EmployeeLook look, string model, float y)
         {
-            var prefab = Resources.Load<GameObject>(Path + model);
-            if (prefab == null) { Debug.LogError("Model bulunamadı: " + Path + model); return; }
+            string path = (UseQuaternius ? KitPath : Path) + model;
+            var prefab = Resources.Load<GameObject>(path);
+            if (prefab == null) { Debug.LogError("Model bulunamadı: " + path); return; }
             var go = UnityEngine.Object.Instantiate(prefab, root.transform);
             go.name = model;
             go.transform.localPosition = Vector3.up * y;
@@ -111,17 +129,20 @@ namespace StartGate
                 for (int i = 0; i < mats.Length; i++)
                 {
                     Color c;
+                    string texture = null;
                     switch (mats[i].name)
                     {
                         case "Shirt": c = look.shirt; break;
                         case "SG_Jacket": c = look.jacket; break;
-                        case "SG_Skin": c = look.skin; break;
+                        case "SG_Skin": c = look.skin; if (UseQuaternius) texture = look.female ? "Skin_F" : "Skin_M"; break;
+                        case "SG_Eyes": c = Color.white; texture = "Eyes"; break;
                         case "SG_Hair": c = look.hairColor; break;
                         case "SG_Pants": c = look.pants; break;
                         default: continue;
                     }
                     var block = new MaterialPropertyBlock();
                     block.SetColor("_BaseColor", c);
+                    if (texture != null) block.SetTexture("_BaseMap", Resources.Load<Texture2D>(KitPath + texture));
                     r.SetPropertyBlock(block, i);
                 }
             }

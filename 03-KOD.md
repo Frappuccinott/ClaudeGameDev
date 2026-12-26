@@ -43,12 +43,12 @@ public class GameManager : MonoBehaviour
 
 | `State.Phase` | Ekran ne okur | Düğme ne çağırır |
 |---|---|---|
-| `ProjeSec` | `Preview(design)`: `Days`, `ScoreMin/Max`, `MoneyLeft`, `Problem`. `design`: `Cost`, `Interest`, `RecommendedProgrammers`, `Matches(f)` (yeşil) | `Start(design)`, `HireProgrammer()`, `HireDesigner()`, `BuyCoffee()` |
+| `ProjeSec` | `Preview(design)`: `Days`, `ScoreMin/Max`, `MoneyLeft`, `Problem`. `design`: `Cost`, `Interest`, `RecommendedProgrammers`, `Matches(f)` (yeşil) | `Start(design)`, `BuyCoffee()`. İşe alma: aşağıdaki bölüm |
 | `Uretim` | `Project.Progress`, `Project.CodeRatio`, `Project.Design.IdealCodeRatio`, `Project.Hype`, `Energy` | `Focus = ...`, `RunCampaign(i)`. Açık mı: `CanRunCampaign(i)`, kırmızı mı: `CampaignIsRisky(i)` |
 | `Toplanti` | | `ChooseMeeting(kart)` |
 | `DemoDay` | `Project.Design.Name` | `Present(tarz)` |
 | `Cikis` | `Project.Jury`, `Project.Score`, `PreviewRelease(secim)`: `Income`, `Wage`, `Available` | `Release(secim)` |
-| `Sonuc` | `LastRelease`: `Share`, `Refund`, `Copies`, `Income` | `Continue()` |
+| `Sonuc` | `LastRelease`: `Share`, `Refund`, `Copies`, `Income` | Zam penceresi (aşağıda), sonra `Continue()` |
 | `Kazandi`, `Batti` | `PlayerRank`, `Companies()` | `State = new GameState()` |
 
 - Hep: `Money`, `WagePerDay`, `Date`, `Market.Upcoming()` (takvim), `Companies()` (tablo).
@@ -57,6 +57,30 @@ public class GameManager : MonoBehaviour
 - `Present` çağrılınca `Phase` hemen `Cikis` olur: jüri puanlarını o ekranda sırayla aç, sonra çıkış düğmelerini göster.
 - `F1` `CheatMoney()`, `F2` `CheatTeam()`, `F3` `SkipToEvent()`.
 - Süre yetişmezse: `GameConfig.RivalsEnabled = false`, `GameConfig.CampaignsEnabled = false`.
+
+## Ekip kodu hazır (`Economy/Employee.cs`, `Team/TeamLooks.cs`)
+
+Tasarımı `06-EKIP.md`'de. Kurallar `GameState` içinde, isim ve görünüş `TeamLooks` içinde. Ekrana kalan sadece kartlar.
+
+```csharp
+var looks = new TeamLooks(State);                 // State ile birlikte bir kez, Tekrar'da yeniden
+State.Joined += e => looks.Spawn(e, Masa(e.Desk), BodyPose.Sit);   // Masa: OfficeSpots.Desks[e.Desk] konumundaki boş obje
+
+State.OpenHiring(Role.Programci);                 // ekran açılınca ya da meslek sekmesi değişince
+foreach (var c in State.Candidates)
+{
+    var look = looks.Of(c);                       // look.name, look.shirt, look.hairColor
+    // karta: c.Skill (yıldız), c.WageFor(Offer.Istedigi), kalan para = State.Money - GameConfig.HireCost
+}
+State.MakeOffer(c, Offer.Istedigi);               // Kabul / KarsiTeklif / Ret / Olmaz
+```
+
+- **En az bu yeter:** 3 kart ve `MakeOffer(c, Offer.Istedigi)`. İkinci adım: Düşük ve Cömert düğmeleri.
+- **Kart ekranı yetişmezse:** `HireProgrammer()` ve `HireDesigner()` ortalama birini alır, isim ve görünüş yine rastgele gelir.
+- `RerollCandidates()` listeyi 50'ye yeniler. İşe alımdan ve her oyundan sonra yeni liste ücretsiz.
+- İşe alma ekranı açıkken `Tick` çağırma, yoksa kart okurken maaş işler.
+- **Zam (isteğe bağlı), `Sonuc` ekranında:** `var e = State.ReviewTeam();` null değilse sor, `State.AnswerRaise(e, evet)`. Sonra `State.RemoveLeavers()` dönenleri sahneden kaldır. Hiçbiri çağrılmazsa kimsenin morali değişmez, kimse ayrılmaz.
+- Kartta `Wish` satırını sadece zam ekranı yapıldıysa göster (`TeamConfig.WishNames`).
 
 ## Hazır scriptler (Unity 6000.4.6f1'de denendi)
 
